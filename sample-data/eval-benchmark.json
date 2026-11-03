@@ -1,0 +1,41 @@
+{
+  "benchmark_name": "RepoPilot-Synthetic-Evaluation-Benchmark",
+  "version": "1.0.0",
+  "dataset": [
+    {
+      "id": "q1",
+      "question": "How are customer refunds processed and what status is recorded?",
+      "target_file": "src/payment_service.py",
+      "target_function": "refund_transaction",
+      "expected_keywords": ["refund_id", "REFUNDED", "balance_cents", "original_transaction"]
+    },
+    {
+      "id": "q2",
+      "question": "What currencies does the payment service support?",
+      "target_file": "src/payment_service.py",
+      "target_function": "SUPPORTED_CURRENCIES",
+      "expected_keywords": ["USD", "EUR", "GBP", "CAD", "INR"]
+    },
+    {
+      "id": "q3",
+      "question": "How does the token validation mechanism verify signature and expiration?",
+      "target_file": "src/auth.py",
+      "target_function": "validate_token",
+      "expected_keywords": ["SECRET_KEY", "hmac.compare_digest", "expires_at", "hashlib.sha256"]
+    },
+    {
+      "id": "q4",
+      "question": "Under what conditions is PaymentGatewayTimeoutError raised?",
+      "target_file": "src/payment_service.py",
+      "target_function": "process_charge",
+      "expected_keywords": ["gateway_timeout_sec", "PaymentGatewayTimeoutError"]
+    },
+    {
+      "id": "q5",
+      "question": "What custom exception types are defined in the repository?",
+      "target_file": "src/errors.py",
+      "target_function": "ApplicationBaseError",
+      "expected_keywords": ["ApplicationBaseError", "InsufficientFundsError", "PaymentGatewayTimeoutError", "InvalidCurrencyError"]
+    }
+  ]
+}

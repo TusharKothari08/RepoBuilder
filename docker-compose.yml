@@ -1,0 +1,98 @@
+version: "3.8"
+
+services:
+  mongodb:
+    image: mongo:6.0
+    container_name: repopilot-mongodb
+    restart: always
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - repopilot-net
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  ai-service:
+    build:
+      context: ./ai-service
+      dockerfile: Dockerfile
+    container_name: repopilot-ai-service
+    restart: always
+    ports:
+      - "8000:8000"
+    environment:
+      - HOST=0.0.0.0
+      - PORT=8000
+      - ENVIRONMENT=production
+      - EMBEDDING_PROVIDER=deterministic_mock
+      - LLM_PROVIDER=deterministic_mock
+      - CHUNK_SIZE_LINES=35
+      - CHUNK_OVERLAP_LINES=7
+      - HYBRID_ALPHA=0.65
+      # Optional external API keys:
+      # - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      # - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+    volumes:
+      - vector_data:/app/data
+      - ./sample-data:/app/sample-data:ro
+    networks:
+      - repopilot-net
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: repopilot-backend
+    restart: always
+    ports:
+      - "5000:5000"
+    environment:
+      - PORT=5000
+      - NODE_ENV=production
+      - MONGO_URI=mongodb://mongodb:27017/repopilot
+      - JWT_SECRET=repopilot-prod-jwt-super-secret-key-32-chars-min
+      - JWT_EXPIRES_IN=7d
+      - AI_SERVICE_URL=http://ai-service:8000
+      - CORS_ORIGIN=http://localhost
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      ai-service:
+        condition: service_healthy
+    volumes:
+      - upload_data:/app/uploads
+      - ./sample-data:/app/sample-data:ro
+    networks:
+      - repopilot-net
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: repopilot-frontend
+    restart: always
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+    networks:
+      - repopilot-net
+
+networks:
+  repopilot-net:
+    driver: bridge
+
+volumes:
+  mongo_data:
+  vector_data:
+  upload_data:

@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title><%= title %></title>
+  <meta name="description" content="Browse every Pokémon, search by name or number, and see stats, abilities and moves." />
+  <link rel="icon" href="/img/favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            lid: '#D7263D',
+            'lid-dark': '#A51C30',
+            screen: '#EEF3F6',
+            ink: '#1B2A35',
+            muted: '#5B6B78',
+            line: '#D5DEE5',
+          },
+          fontFamily: {
+            display: ['"Chakra Petch"', 'system-ui', 'sans-serif'],
+            body: ['Figtree', 'system-ui', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body class="bg-screen text-ink font-body antialiased min-h-screen flex flex-col">
+  <a href="#main" class="skip-link">Skip to content</a>
+  <header class="lid">
+    <div class="mx-auto max-w-6xl px-4 sm:px-6 py-4 flex items-center gap-4">
+      <span class="lens" aria-hidden="true"></span>
+      <span class="hidden sm:flex gap-1.5" aria-hidden="true">
+        <span class="light bg-[#FF5A5F]"></span>
+        <span class="light bg-[#FFD23F]"></span>
+        <span class="light bg-[#3DDC84]"></span>
+      </span>
+      <a href="/" class="ml-1 font-display text-xl sm:text-2xl font-bold text-white tracking-tight hover:opacity-90">
+        Pokémon Explorer
+      </a>
+    </div>
+  </header>
+  <main id="main" class="flex-1 w-full mx-auto max-w-6xl px-4 sm:px-6 py-8 sm:py-10">

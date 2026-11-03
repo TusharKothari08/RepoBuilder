@@ -1,0 +1,46 @@
+# Dependency directories
+node_modules/
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# Build artifacts
+dist/
+build/
+out/
+.next/
+*.tsbuildinfo
+
+# Environment variables & secrets (CRITICAL: never commit real secrets)
+.env
+.env.local
+.env.production
+*.pem
+id_rsa
+id_rsa.pub
+
+# Test and coverage caches
+.pytest_cache/
+coverage/
+.nyc_output/
+
+# Editor and OS files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Runtime storage and uploads
+uploads/repos/
+data/vector_stores/*.json
+!data/vector_stores/.gitkeep
+data/cache/
+
+# Zip distribution packages
+*.zip
+RepoPilot-AI.zip

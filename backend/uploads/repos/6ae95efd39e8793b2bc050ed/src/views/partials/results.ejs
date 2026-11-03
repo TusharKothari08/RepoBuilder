@@ -1,0 +1,38 @@
+<% if (pokemon.length === 0) { %>
+  <div class="empty">
+    <img src="/img/placeholder.svg" alt="" width="72" height="72" class="mx-auto opacity-60" />
+    <h2 class="font-display text-2xl font-bold mt-4">No Pokémon match “<%= query %>”</h2>
+    <p class="text-muted mt-2">Check the spelling, or search by Pokédex number, like 25.</p>
+    <a href="/" class="btn mt-6 inline-flex" data-page-link>Show all Pokémon</a>
+  </div>
+<% } else { %>
+  <p class="text-sm text-muted mb-4">
+    <% if (query) { %>
+      <%= total %> <%= total === 1 ? 'match' : 'matches' %> for “<%= query %>”<% if (totalPages > 1) { %>, showing <%= rangeStart %>–<%= rangeEnd %><% } %>
+    <% } else { %>
+      Showing <%= rangeStart %>–<%= rangeEnd %> of <%= total %>
+    <% } %>
+  </p>
+
+  <ul class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3 sm:gap-4">
+    <% pokemon.forEach(function (p) { %>
+      <%- include('card', { p: p }) %>
+    <% }) %>
+  </ul>
+
+  <% if (totalPages > 1) { %>
+    <nav class="mt-10 flex items-center justify-between gap-4" aria-label="Pagination">
+      <% if (page > 1) { %>
+        <a href="<%= pageUrl(page - 1) %>" class="btn" data-page-link rel="prev">Previous page</a>
+      <% } else { %>
+        <span class="btn btn-disabled" aria-disabled="true">Previous page</span>
+      <% } %>
+      <span class="font-display text-sm font-semibold text-muted">Page <%= page %> of <%= totalPages %></span>
+      <% if (page < totalPages) { %>
+        <a href="<%= pageUrl(page + 1) %>" class="btn" data-page-link rel="next">Next page</a>
+      <% } else { %>
+        <span class="btn btn-disabled" aria-disabled="true">Next page</span>
+      <% } %>
+    </nav>
+  <% } %>
+<% } %>

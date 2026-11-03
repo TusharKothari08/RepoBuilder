@@ -1,0 +1,305 @@
+/* Pokédex shell ------------------------------------------------------- */
+.lid {
+  background: #D7263D;
+  border-bottom: 6px solid #A51C30;
+}
+
+.lens {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 32%, #C8ECFF 0 12%, #3FA7E0 38%, #1D6FA3 100%);
+  border: 4px solid #fff;
+  box-shadow: 0 0 0 2px #A51C30;
+}
+
+.light {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.18);
+}
+
+.skip-link {
+  position: absolute;
+  left: -9999px;
+}
+.skip-link:focus {
+  left: 1rem;
+  top: 1rem;
+  z-index: 50;
+  background: #fff;
+  padding: 0.5rem 1rem;
+  border-radius: 6px;
+}
+
+:focus-visible {
+  outline: 3px solid #3FA7E0;
+  outline-offset: 2px;
+}
+
+/* Search -------------------------------------------------------------- */
+.search {
+  position: relative;
+  display: flex;
+  max-width: 640px;
+  background: #fff;
+  border: 2px solid #1B2A35;
+  border-radius: 14px;
+  overflow: hidden;
+}
+.search:focus-within {
+  box-shadow: 0 0 0 4px rgba(63, 167, 224, 0.35);
+}
+.search-icon {
+  position: absolute;
+  left: 16px;
+  top: 50%;
+  width: 22px;
+  height: 22px;
+  transform: translateY(-50%);
+  color: #5B6B78;
+  pointer-events: none;
+}
+.search input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.95rem 1rem 0.95rem 3rem;
+  font-size: 1.125rem;
+  background: transparent;
+  outline: none;
+}
+.search input::-webkit-search-cancel-button {
+  cursor: pointer;
+}
+.search-btn {
+  padding: 0 1.4rem;
+  font-family: "Chakra Petch", system-ui, sans-serif;
+  font-weight: 600;
+  color: #fff;
+  background: #D7263D;
+}
+.search-btn:hover {
+  background: #A51C30;
+}
+
+/* Results ------------------------------------------------------------- */
+[data-results][aria-busy="true"] {
+  opacity: 0.55;
+  transition: opacity 0.15s;
+}
+
+.card {
+  background: #fff;
+  border: 1px solid #D5DEE5;
+  border-radius: 12px;
+  overflow: hidden;
+  transition: border-color 0.15s;
+}
+.card:hover {
+  border-color: #1B2A35;
+}
+.card-art {
+  aspect-ratio: 1;
+  background: #E3EAEF;
+  display: grid;
+  place-items: center;
+  padding: 10%;
+}
+.card-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.empty {
+  text-align: center;
+  padding: 4rem 1rem;
+}
+
+.btn {
+  align-items: center;
+  justify-content: center;
+  padding: 0.65rem 1.1rem;
+  border-radius: 10px;
+  border: 2px solid #1B2A35;
+  font-weight: 600;
+  background: #fff;
+}
+.btn:hover {
+  background: #1B2A35;
+  color: #fff;
+}
+.btn-disabled,
+.btn-disabled:hover {
+  opacity: 0.4;
+  background: #fff;
+  color: inherit;
+  cursor: not-allowed;
+}
+
+/* Detail page --------------------------------------------------------- */
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-weight: 600;
+  color: #5B6B78;
+}
+.back-link:hover {
+  color: #1B2A35;
+}
+
+.art-panel {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 24px;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(circle at 50% 55%, color-mix(in srgb, var(--type) 45%, #fff) 0 42%, transparent 43%),
+    color-mix(in srgb, var(--type) 18%, #fff);
+  border: 1px solid color-mix(in srgb, var(--type) 40%, #D5DEE5);
+}
+.art-panel img {
+  width: 82%;
+  height: 82%;
+  object-fit: contain;
+  filter: drop-shadow(0 12px 18px rgba(27, 42, 53, 0.18));
+}
+
+.type-chip {
+  padding: 0.3rem 0.9rem;
+  border-radius: 999px;
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 1px solid #D5DEE5;
+  border-radius: 12px;
+  background: #fff;
+}
+.facts > div {
+  padding: 0.8rem 1rem;
+}
+.facts > div + div {
+  border-left: 1px solid #D5DEE5;
+}
+.facts dt {
+  font-size: 0.875rem;
+  color: #5B6B78;
+}
+.facts dd {
+  font-family: "Chakra Petch", system-ui, sans-serif;
+  font-weight: 600;
+  font-size: 1.25rem;
+}
+
+.panel {
+  background: #fff;
+  border: 1px solid #D5DEE5;
+  border-radius: 16px;
+  padding: 1.25rem 1.25rem 1.5rem;
+}
+.panel-title {
+  font-family: "Chakra Petch", system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 1.5rem;
+  margin-bottom: 1rem;
+}
+
+.stat-row {
+  display: grid;
+  grid-template-columns: 5.5rem 2.75rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.75rem;
+}
+.stat-track {
+  height: 10px;
+  border-radius: 999px;
+  background: #E3EAEF;
+  overflow: hidden;
+}
+.stat-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--type);
+  transform-origin: left;
+  animation: fill 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@keyframes fill {
+  from { transform: scaleX(0); }
+}
+
+.move-group {
+  border: 1px solid #D5DEE5;
+  border-radius: 12px;
+  padding: 0.75rem 1rem;
+}
+.move-group summary {
+  display: flex;
+  justify-content: space-between;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+.move-group summary::-webkit-details-marker {
+  display: none;
+}
+.move-group summary::after {
+  content: "+";
+  margin-left: 0.75rem;
+  font-weight: 700;
+}
+.move-group[open] summary::after {
+  content: "−";
+}
+.move-group ul {
+  max-height: 320px;
+  overflow-y: auto;
+}
+.move-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.7rem;
+  border-radius: 8px;
+  background: #EEF3F6;
+  font-size: 0.95rem;
+}
+.move-level {
+  font-family: "Chakra Petch", system-ui, sans-serif;
+  font-weight: 600;
+  font-size: 0.8rem;
+  color: #5B6B78;
+}
+
+.dex-nav {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0.9rem 1.1rem;
+  background: #fff;
+  border: 1px solid #D5DEE5;
+  border-radius: 12px;
+}
+.dex-nav:hover {
+  border-color: #1B2A35;
+}
+
+@media (max-width: 480px) {
+  .facts { grid-template-columns: 1fr; }
+  .facts > div + div { border-left: 0; border-top: 1px solid #D5DEE5; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

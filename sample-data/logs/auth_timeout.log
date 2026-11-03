@@ -1,0 +1,9 @@
+2026-10-31 16:02:11,450 [INFO] [req_77ff01] Authenticating incoming request with Bearer [REDACTED_TOKEN]
+2026-10-31 16:02:11,452 [DEBUG] [req_77ff01] Validating token signature against secret key
+2026-10-31 16:02:11,454 [WARN] [req_77ff01] Token expired: expires_at timestamp is earlier than current epoch
+2026-10-31 16:02:11,455 [ERROR] [req_77ff01] Token validation failed in auth module
+Traceback (most recent call last):
+  File "src/auth.py", line 42, in validate_token
+    raise ValueError("Session token expired or signature invalid")
+ValueError: Session token expired or signature invalid
+2026-10-31 16:02:11,458 [INFO] [req_77ff01] Returned HTTP 401 Unauthorized

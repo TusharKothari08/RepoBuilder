@@ -1,0 +1,15 @@
+2026-10-31 14:15:02,104 [INFO] [req_9a8b1c] Incoming charge request: customer_id=cust_102, amount_cents=5000, currency=USD
+2026-10-31 14:15:02,109 [DEBUG] [req_9a8b1c] Querying customer account for cust_102
+2026-10-31 14:15:02,115 [WARN] [req_9a8b1c] Customer balance cust_102 (1200 cents) insufficient for requested charge (5000 cents)
+2026-10-31 14:15:02,118 [ERROR] [req_9a8b1c] Charge operation failed with InsufficientFundsError: Customer cust_102 balance 1200 is below required 5000
+Traceback (most recent call last):
+  File "src/payment_service.py", line 29, in process_charge
+    raise InsufficientFundsError(
+src.errors.InsufficientFundsError: Customer cust_102 balance 1200 is below required 5000
+2026-10-31 14:15:02,122 [INFO] [req_9a8b1c] Returned HTTP 400 Bad Request to client
+2026-10-31 14:16:45,301 [INFO] [req_bb412c] Incoming charge request: customer_id=cust_101, amount_cents=1500, currency=XYZ
+2026-10-31 14:16:45,304 [ERROR] [req_bb412c] Charge operation rejected: InvalidCurrencyError: Currency XYZ is not supported. Supported: ['USD', 'EUR', 'GBP', 'CAD', 'INR']
+Traceback (most recent call last):
+  File "src/payment_service.py", line 18, in process_charge
+    raise InvalidCurrencyError(f"Currency {currency} is not supported. Supported: {SUPPORTED_CURRENCIES}")
+src.errors.InvalidCurrencyError: Currency XYZ is not supported. Supported: ['USD', 'EUR', 'GBP', 'CAD', 'INR']

@@ -1,0 +1,17 @@
+{
+  "service_name": "payment-auth-service",
+  "version": "1.4.2",
+  "environment": "production",
+  "gateway": {
+    "default_timeout_seconds": 5.0,
+    "retry_attempts": 3,
+    "circuit_breaker_threshold": 5
+  },
+  "supported_currencies": [
+    "USD",
+    "EUR",
+    "GBP",
+    "CAD",
+    "INR"
+  ]
+}
