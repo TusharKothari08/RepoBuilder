@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
 import { repoApi, Repository } from "../api";
 import {
   GitBranch,
@@ -20,10 +21,13 @@ import {
   ShieldCheck,
   TrendingUp,
   Code2,
-  Zap
+  Zap,
+  Github,
+  Settings
 } from "lucide-react";
 
 export const DashboardPage: React.FC = () => {
+  const { user } = useAuth();
   const [repos, setRepos] = useState<Repository[]>([]);
   const [loading, setLoading] = useState(true);
   const [importModalOpen, setImportModalOpen] = useState(false);
@@ -194,6 +198,48 @@ export const DashboardPage: React.FC = () => {
           <div className="text-xs text-slate-500 mt-1.5 flex items-center space-x-1.5">
             <span className="text-slate-700 font-bold">MRR: 0.70</span>
             <span>· Top-5 Gold Hit</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Real Developer Profile & GitHub Integration Banner */}
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white p-7 shadow-xl border border-slate-800">
+        <div className="absolute top-0 right-0 -mt-8 -mr-8 w-64 h-64 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none"></div>
+        <div className="relative z-10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
+          <div className="space-y-2 max-w-2xl">
+            <div className="flex items-center space-x-2.5">
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">
+                Personal Developer Environment
+              </span>
+              <span className="text-xs text-slate-400">
+                Logged in as <strong className="text-white font-semibold">{user?.fullName || user?.username}</strong> {user?.title ? `(${user.title})` : ""}
+              </span>
+            </div>
+            <h2 className="text-xl font-extrabold tracking-tight text-white flex items-center space-x-2.5">
+              <Github className="w-6 h-6 text-indigo-400" />
+              <span>Connect Your Real GitHub Repositories</span>
+            </h2>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              Index your public GitHub codebases with 1 click. Extract structural AST chunks, query code in natural language, evaluate architecture topology, and audit OWASP vulnerabilities on your actual personal projects.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
+            <Link
+              to="/settings"
+              className="px-5 py-2.5 rounded-xl bg-white hover:bg-slate-100 text-slate-900 text-xs font-bold flex items-center space-x-2 transition-all shadow-md hover:shadow-lg hover:-translate-y-0.5"
+            >
+              <Github className="w-4 h-4 text-slate-900" />
+              <span>Discover My Repositories</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+            <Link
+              to="/settings"
+              className="px-4 py-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-800 text-slate-200 border border-slate-700 text-xs font-semibold flex items-center space-x-2 transition-all"
+            >
+              <Settings className="w-4 h-4 text-slate-400" />
+              <span>Profile & Keys</span>
+            </Link>
           </div>
         </div>
       </div>

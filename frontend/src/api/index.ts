@@ -5,6 +5,10 @@ export interface User {
   username: string;
   email: string;
   role: string;
+  fullName?: string;
+  title?: string;
+  githubUsername?: string;
+  bio?: string;
 }
 
 export interface Repository {
@@ -106,13 +110,39 @@ export const authApi = {
     const res = await apiClient.post("/auth/login", credentials);
     return res.data;
   },
-  register: async (userData: { username: string; email: string; password: string }) => {
+  register: async (userData: {
+    username: string;
+    email: string;
+    password: string;
+    fullName?: string;
+    title?: string;
+    githubUsername?: string;
+    bio?: string;
+  }) => {
     const res = await apiClient.post("/auth/register", userData);
     return res.data;
   },
   getMe: async () => {
     const res = await apiClient.get("/auth/me");
     return res.data;
+  },
+  updateProfile: async (data: { fullName?: string; title?: string; githubUsername?: string; bio?: string }) => {
+    const res = await apiClient.put("/auth/profile", data);
+    return res.data.data as User;
+  },
+  getGitHubRepos: async (username: string) => {
+    const res = await apiClient.get(`/auth/github-repos/${encodeURIComponent(username)}`);
+    return res.data.data as Array<{
+      id: number;
+      name: string;
+      fullName: string;
+      description: string;
+      url: string;
+      stars: number;
+      language: string;
+      defaultBranch: string;
+      updatedAt: string;
+    }>;
   },
 };
 

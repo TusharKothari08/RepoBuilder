@@ -7,8 +7,9 @@ interface AuthContextType {
   isAuthenticated: boolean;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
-  register: (username: string, email: string, password: string) => Promise<void>;
+  register: (username: string, email: string, password: string, fullName?: string, githubUsername?: string) => Promise<void>;
   demoLogin: () => Promise<void>;
+  updateUser: (updated: User) => void;
   logout: () => void;
 }
 
@@ -58,8 +59,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  const register = async (username: string, email: string, password: string) => {
-    const res = await authApi.register({ username, email, password });
+  const register = async (
+    username: string,
+    email: string,
+    password: string,
+    fullName?: string,
+    githubUsername?: string
+  ) => {
+    const res = await authApi.register({ username, email, password, fullName, githubUsername });
     if (res.success && res.data) {
       const { token: newToken, user: newUser } = res.data;
       setToken(newToken);
@@ -71,11 +78,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const demoLogin = async () => {
     try {
-      await login("demo@repopilot.ai", "demo1234");
+      await login("guest@repopilot.ai", "guest1234");
     } catch (err) {
-      // If demo user does not exist, register them
-      await register("DemoDeveloper", "demo@repopilot.ai", "demo1234");
+      await register("LeadEngineer", "guest@repopilot.ai", "guest1234", "Lead Software Engineer", "torvalds");
     }
+  };
+
+  const updateUser = (updated: User) => {
+    setUser(updated);
+    localStorage.setItem("repopilot_user", JSON.stringify(updated));
   };
 
   const logout = () => {
@@ -95,6 +106,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         login,
         register,
         demoLogin,
+        updateUser,
         logout,
       }}
     >

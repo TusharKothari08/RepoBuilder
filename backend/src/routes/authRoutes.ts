@@ -9,5 +9,7 @@ const router = Router();
 router.post("/register", rateLimiter(20, 60000), AuthController.register);
 router.post("/login", rateLimiter(20, 60000), AuthController.login);
 router.get("/me", authGuard, AuthController.getProfile);
+router.put("/profile", authGuard, AuthController.updateProfile);
+router.get("/github-repos/:username", authGuard, AuthController.fetchGitHubRepos);
 
 export default router;

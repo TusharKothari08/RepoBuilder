@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
-import { LogOut, User as UserIcon, Terminal, Activity, Sparkles, Shield, Search, Command } from "lucide-react";
+import { LogOut, User as UserIcon, Terminal, Activity, Sparkles, Shield, Search, Command, Settings } from "lucide-react";
 import { CommandPalette } from "../CommandPalette";
 
 export const Navbar: React.FC = () => {
@@ -74,6 +74,13 @@ export const Navbar: React.FC = () => {
                   </div>
                 </div>
               </div>
+              <Link
+                to="/settings"
+                title="Profile & GitHub Settings"
+                className="p-2 rounded-lg text-slate-400 hover:text-brand-600 hover:bg-slate-100 border border-transparent transition-all"
+              >
+                <Settings className="w-4 h-4" />
+              </Link>
               <button
                 onClick={logout}
                 title="Sign Out"

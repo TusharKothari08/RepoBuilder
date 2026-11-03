@@ -1,6 +1,7 @@
 import { Request, Response } from "express";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
+import axios from "axios";
 import { User } from "../models/User";
 import { config } from "../config/env";
 import { AuthRequest } from "../middleware/authGuard";
@@ -8,7 +9,7 @@ import { AuthRequest } from "../middleware/authGuard";
 export class AuthController {
   static async register(req: Request, res: Response): Promise<void> {
     try {
-      const { username, email, password } = req.body;
+      const { username, email, password, fullName, githubUsername, title } = req.body;
 
       if (!username || !email || !password) {
         res.status(400).json({
@@ -43,6 +44,9 @@ export class AuthController {
         email: email.toLowerCase(),
         passwordHash,
         role: "developer",
+        fullName: fullName || username,
+        title: title || "Software Engineer",
+        githubUsername: githubUsername || "",
       });
 
       const token = jwt.sign(
@@ -60,6 +64,9 @@ export class AuthController {
             username: user.username,
             email: user.email,
             role: user.role,
+            fullName: user.fullName,
+            title: user.title,
+            githubUsername: user.githubUsername,
           },
         },
       });
@@ -116,6 +123,9 @@ export class AuthController {
             username: user.username,
             email: user.email,
             role: user.role,
+            fullName: user.fullName || user.username,
+            title: user.title || "Software Engineer",
+            githubUsername: user.githubUsername || "",
           },
         },
       });
@@ -145,6 +155,10 @@ export class AuthController {
           username: user.username,
           email: user.email,
           role: user.role,
+          fullName: user.fullName || user.username,
+          title: user.title || "Full-Stack Software Engineer",
+          githubUsername: user.githubUsername || "",
+          bio: user.bio || "",
           createdAt: user.createdAt,
         },
       });
@@ -152,6 +166,93 @@ export class AuthController {
       res.status(500).json({
         success: false,
         error: { message: err.message || "Failed to fetch profile", code: "SERVER_ERROR" },
+      });
+    }
+  }
+
+  static async updateProfile(req: AuthRequest, res: Response): Promise<void> {
+    try {
+      const { fullName, title, githubUsername, bio } = req.body;
+      const user = await User.findById(req.user?.id);
+      if (!user) {
+        res.status(404).json({
+          success: false,
+          error: { message: "User profile not found", code: "USER_NOT_FOUND" },
+        });
+        return;
+      }
+
+      if (fullName !== undefined) user.fullName = fullName;
+      if (title !== undefined) user.title = title;
+      if (githubUsername !== undefined) user.githubUsername = githubUsername;
+      if (bio !== undefined) user.bio = bio;
+      await user.save();
+
+      res.status(200).json({
+        success: true,
+        data: {
+          id: user._id.toString(),
+          username: user.username,
+          email: user.email,
+          role: user.role,
+          fullName: user.fullName,
+          title: user.title,
+          githubUsername: user.githubUsername,
+          bio: user.bio,
+        },
+      });
+    } catch (err: any) {
+      res.status(500).json({
+        success: false,
+        error: { message: err.message || "Failed to update profile", code: "SERVER_ERROR" },
+      });
+    }
+  }
+
+  static async fetchGitHubRepos(req: Request, res: Response): Promise<void> {
+    try {
+      const { username } = req.params;
+      if (!username) {
+        res.status(400).json({
+          success: false,
+          error: { message: "GitHub username required", code: "USERNAME_REQUIRED" },
+        });
+        return;
+      }
+
+      const headers: Record<string, string> = {
+        Accept: "application/vnd.github.v3+json",
+        "User-Agent": "RepoPilot-AI",
+      };
+      if (config.githubToken) {
+        headers["Authorization"] = `token ${config.githubToken}`;
+      }
+
+      const resp = await axios.get(
+        `https://api.github.com/users/${encodeURIComponent(username)}/repos?sort=updated&per_page=20`,
+        { headers, timeout: 10000 }
+      );
+
+      const repos = resp.data.map((r: any) => ({
+        id: r.id,
+        name: r.name,
+        fullName: r.full_name,
+        description: r.description || "No description provided",
+        url: r.html_url,
+        stars: r.stargazers_count,
+        language: r.language || "General",
+        defaultBranch: r.default_branch || "main",
+        updatedAt: r.updated_at,
+      }));
+
+      res.status(200).json({ success: true, data: repos });
+    } catch (err: any) {
+      res.status(err.response?.status || 500).json({
+        success: false,
+        error: {
+          message: err.response?.data?.message || err.message || "Failed to fetch GitHub repos",
+          code: "GITHUB_FETCH_ERROR",
+        },
       });
     }
   }

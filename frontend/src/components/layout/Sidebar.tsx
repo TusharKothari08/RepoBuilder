@@ -12,7 +12,8 @@ import {
   ArrowUpRight,
   Network,
   ShieldAlert,
-  GitPullRequest
+  GitPullRequest,
+  Settings
 } from "lucide-react";
 
 export const Sidebar: React.FC = () => {
@@ -70,6 +71,15 @@ export const Sidebar: React.FC = () => {
       label: "System Telemetry",
       icon: ShieldCheck,
       badge: "Status",
+    },
+  ];
+
+  const configModules = [
+    {
+      to: "/settings",
+      label: "Profile & Repositories",
+      icon: Settings,
+      badge: "Config",
     },
   ];
 
@@ -168,6 +178,39 @@ export const Sidebar: React.FC = () => {
                 >
                   <div className="flex items-center space-x-2.5">
                     <Icon className="w-4 h-4 shrink-0 transition-transform group-hover:scale-110 text-brand-600" />
+                    <span>{item.label}</span>
+                  </div>
+                  <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-white border border-slate-200 text-slate-500 font-mono shadow-xs">
+                    {item.badge}
+                  </span>
+                </NavLink>
+              );
+            })}
+          </nav>
+        </div>
+
+        {/* Configuration & Profile */}
+        <div>
+          <div className="px-3 mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            Workspace & Identity
+          </div>
+          <nav className="space-y-1">
+            {configModules.map((item) => {
+              const Icon = item.icon;
+              return (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  className={({ isActive }) =>
+                    `flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all duration-150 group ${
+                      isActive
+                        ? "bg-brand-50 text-brand-700 border border-brand-200/90 shadow-sm"
+                        : "text-slate-600 hover:text-slate-900 hover:bg-slate-100/80"
+                    }`
+                  }
+                >
+                  <div className="flex items-center space-x-2.5">
+                    <Icon className="w-4 h-4 shrink-0 transition-transform group-hover:scale-110 text-slate-600 group-hover:text-brand-600" />
                     <span>{item.label}</span>
                   </div>
                   <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-white border border-slate-200 text-slate-500 font-mono shadow-xs">

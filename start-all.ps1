@@ -22,4 +22,4 @@ Start-Process powershell -ArgumentList "-NoExit", "-ExecutionPolicy", "Bypass", 
 Write-Host ""
 Write-Host "[SUCCESS] All 3 services launched in separate PowerShell windows!" -ForegroundColor Green
 Write-Host "Open your browser at: http://localhost:5173" -ForegroundColor White
-Write-Host "Click '1-Click Demo Login' and 'Load Synthetic Demo Repo' to begin." -ForegroundColor Cyan
+Write-Host "Explore the platform, connect your GitHub account, or use Quickstart Guest Access." -ForegroundColor Cyan

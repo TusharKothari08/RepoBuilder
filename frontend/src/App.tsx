@@ -14,6 +14,7 @@ import { SecurityAuditPage } from "./pages/SecurityAuditPage";
 import { ImpactAnalyzerPage } from "./pages/ImpactAnalyzerPage";
 import { EvaluationPage } from "./pages/EvaluationPage";
 import { HealthPage } from "./pages/HealthPage";
+import { SettingsPage } from "./pages/SettingsPage";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 
 const ProtectedLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -126,6 +127,14 @@ export const App: React.FC = () => {
             element={
               <ProtectedLayout>
                 <HealthPage />
+              </ProtectedLayout>
+            }
+          />
+          <Route
+            path="/settings"
+            element={
+              <ProtectedLayout>
+                <SettingsPage />
               </ProtectedLayout>
             }
           />
