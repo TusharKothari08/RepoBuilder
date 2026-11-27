@@ -1,6 +1,6 @@
-# RepoPilot AI — Production-Grade RAG Codebase Intelligence & Incident Triage Platform
+# RepoPilot AI
 
-[![CI Pipeline](https://github.com/repopilot-ai/repopilot/actions/workflows/ci.yml/badge.svg)](https://github.com/repopilot-ai/repopilot)
+[![CI Pipeline](https://github.com/TusharKothari08/RepoBuilder/actions/workflows/ci.yml/badge.svg)](https://github.com/TusharKothari08/RepoBuilder/actions)
 [![Node.js](https://img.shields.io/badge/Node.js-20.x%20%7C%2022.x-339933?logo=nodedotjs)](https://nodejs.org/)
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python)](https://python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.110%2B-009688?logo=fastapi)](https://fastapi.tiangolo.com/)
@@ -9,44 +9,44 @@
 [![Tailwind CSS](https://img.shields.io/badge/TailwindCSS-3.4-06B6D4?logo=tailwindcss)](https://tailwindcss.com/)
 [![Docker](https://img.shields.io/badge/Docker-Multi--Container-2496ED?logo=docker)](https://docker.com/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Tests Passing](https://img.shields.io/badge/Tests-27%20Passed-brightgreen)](#-automated-testing--quality-assurance)
+[![Tests Passing](https://img.shields.io/badge/Tests-27%20Passed-brightgreen)](#-testing)
 
-**RepoPilot AI** is an enterprise-grade developer platform designed to understand complex codebases, triage production incidents, map service architectures, and audit code quality. It combines **Hybrid RAG (Dense Neural Cosine Similarity + BM25 Lexical Keyword Ranking)** with code-aware structural AST chunking to deliver grounded technical explanations with **line-accurate verified source citations**.
+RepoPilot AI is a full-stack codebase intelligence and incident triage platform. It indexes Git repositories using AST-aware chunking and **Hybrid RAG (Dense Cosine Similarity + BM25 Lexical Ranking)** to answer architectural questions with line-level source citations, map module dependencies, scan for OWASP vulnerabilities, simulate PR blast radius, and correlate stack traces against indexed source files.
 
 ---
 
-## 🏛️ System Architecture
+## System Architecture
 
 ```mermaid
 flowchart TD
-    subgraph Client ["Client Presentation Tier (React 18 + Vite)"]
-        UI["Modern Light SaaS UI (Tailwind CSS)\n- Codebase Explorer & Syntax Viewer\n- Hybrid RAG Assistant with Line Citations\n- Architecture Topology Graph\n- OWASP Security & Secret Audit Studio\n- PR Blast Radius Simulator\n- Incident Log Triage Studio\n- Command Palette (Ctrl+K)"]
+    subgraph Client ["Client Tier (React 18 + Vite)"]
+        UI["Web UI (Tailwind CSS)\n- Codebase Explorer & Syntax Viewer\n- Hybrid RAG Chat with Line Citations\n- Dependency Topology Graph\n- Security & Secret Audit View\n- PR Blast Radius Simulator\n- Incident Log Analyzer\n- Command Palette (Ctrl+K)"]
     end
 
-    subgraph Gateway ["Nginx Production Reverse Proxy (Port 80)"]
-        NGINX["Nginx Alpine\n- Gzip Compression & Static Asset Cache\n- Security Headers (CSP, XSS, Frameguard)\n- Reverse Proxy: /api/* -> Backend:5000"]
+    subgraph Gateway ["Reverse Proxy (Port 80)"]
+        NGINX["Nginx Alpine\n- Gzip & Static Caching\n- Security Headers (CSP, XSS, Frameguard)\n- /api/* -> Backend:5000"]
     end
 
-    subgraph BackendTier ["Application Backend Tier (Node.js + Express + TS)"]
-        AUTH["Stateless JWT Authentication Guard"]
+    subgraph BackendTier ["Backend API (Node.js + Express + TS)"]
+        AUTH["Stateless JWT Auth"]
         TENANT["Multi-Tenant Repo Access Guard"]
-        RATE["Rate Limiter (Sliding Window)"]
-        GH["GitHub Ingestion Service (Zip Slip Protected)"]
-        CTRL["REST Controllers & Data Orchestrator"]
+        RATE["Sliding Window Rate Limiter"]
+        GH["GitHub Ingestion (Zip Slip Protected)"]
+        CTRL["REST Controllers & Orchestrator"]
     end
 
-    subgraph DatabaseTier ["Persistence Tier (MongoDB 6.0)"]
-        MONGO[("MongoDB Cluster\n- Users & Auth\n- Repository Catalogs\n- Conversations & History\n- Incident Reports")]
+    subgraph DatabaseTier ["Persistence (MongoDB 6.0)"]
+        MONGO[("MongoDB\n- Users & Auth\n- Repository Metadata\n- Chat History\n- Incident Reports")]
     end
 
-    subgraph AIEngine ["AI & Retrieval Tier (Python FastAPI)"]
-        CHUNKER["Code-Aware Structural AST Chunker\n- Function/Class Boundary Mapping\n- 1-Indexed Line Offset Preservation"]
-        STORE["Persistent L2 Vector Store\n- Disk JSON Indexing\n- Normalized Cosine Similarity"]
-        BM25["BM25 Lexical Keyword Ranker\n- Exact Identifier Matching\n- Reciprocal Rank Fusion (α = 0.65)"]
-        TOPO["Architecture & Dependency Analyzer\n- AST Import Parsing & Call-Graph"]
-        SEC["Static Security & Secret Scanner\n- OWASP Top 10 & Unified Git Diffs"]
+    subgraph AIEngine ["AI & Retrieval Service (Python FastAPI)"]
+        CHUNKER["AST Structural Chunker\n- Function/Class Boundaries\n- 1-Indexed Line Offsets"]
+        STORE["L2 Vector Store\n- Disk JSON Index\n- Cosine Similarity"]
+        BM25["BM25 Lexical Ranker\n- Exact Symbol Matching\n- Reciprocal Rank Fusion (α = 0.65)"]
+        TOPO["Dependency Analyzer\n- AST Import & Call-Graph"]
+        SEC["Static Security Scanner\n- Secret Detection & Unified Diffs"]
         IMPACT["PR Blast Radius & Test Generator"]
-        LLM["Configurable LLM Provider\n- Production Cloud API (OpenAI/Gemini/Claude)\n- Zero-Cost Offline Fallback Engine"]
+        LLM["LLM Provider\n- Cloud APIs (OpenAI / Gemini / Claude)\n- Offline Fallback Engine"]
     end
 
     UI --> NGINX
@@ -60,132 +60,124 @@ flowchart TD
 
 ---
 
-## 🚀 Key Capabilities & Modules
+## Core Modules
 
-### 1. 🔍 Hybrid Codebase Assistant & Retrieval Inspector
-* **Dense + Lexical Search Fusion**: Weighted Reciprocal Rank Fusion combining vector embeddings with BM25 keyword matching ($\alpha = 0.65$) ensuring identifiers, symbols, and error constants are retrieved with 100% precision.
-* **Line-Accurate Verified Citations**: Every generated answer includes clickable citation pills (e.g. `[src/auth.py:12-38]`) that immediately jump to the integrated code viewer and highlight exact source lines.
-* **Interactive RAG Inspector & $\alpha$-Slider**: Dynamically adjust retrieval weights between Dense Semantic Search and Lexical BM25, and view real-time token context budget consumption.
+### 1. Hybrid Codebase Q&A & Retrieval Inspector
+- **Dense + Lexical Fusion**: Combines vector similarity with BM25 keyword ranking via weighted Reciprocal Rank Fusion ($\alpha = 0.65$) so exact function names, error codes, and symbols rank accurately alongside semantic queries.
+- **Line-Level Citations**: Responses link directly to source ranges (e.g. `[src/auth.py:12-38]`), opening the file in the viewer and highlighting the referenced lines.
+- **Retrieval Inspector**: Exposes the $\alpha$ weighting slider and per-request token context usage in real time.
 
-### 2. 🗺️ Architecture & Component Dependency Studio (`/architecture`)
-* **AST Call-Graph Generation**: Analyzes `import` and `require` statements across source files to construct an interactive module dependency topology map.
-* **Architectural Health Scorecard**: Computes **Modularity Index** (0–100), **Coupling Index**, **Cohesion Index**, and detects circular dependencies.
-* **Component Deep-Dive**: Inspect Lines of Code (LOC), function counts, complexity ratings (Grade A/B/C), and caller/callee relationships.
+### 2. Dependency & Architecture Graph (`/architecture`)
+- **AST Import Parsing**: Builds a module dependency graph from `import` and `require` statements across the repository.
+- **Health Metrics**: Calculates modularity, coupling, and cohesion scores while flagging circular dependencies.
+- **Component Metrics**: Displays LOC, function counts, complexity grades (A/B/C), and caller/callee lists per file.
 
-### 3. 🛡️ Automated OWASP Security & Secret Audit (`/security`)
-* **Multi-Vector Vulnerability Scanner**: Scans repository code chunks for hardcoded API keys/passwords, SQL injection vectors, disabled TLS validation, and weak cryptography.
-* **Interactive Unified Diff Patches**: View side-by-side and unified git diffs (`--- a/... +++ b/...`) showing exact deletions and hardened replacements.
-* **1-Click Patch Export**: Copy unified patches to clipboard or export a full Markdown security audit report.
+### 3. Security & Secret Scanner (`/security`)
+- **Static Pattern & Rule Checks**: Flags hardcoded secrets, SQL injection patterns, disabled TLS verification, and weak cryptographic primitives across indexed chunks.
+- **Unified Git Diffs**: Generates side-by-side and unified patches (`--- a/... +++ b/...`) with remediated code.
+- **Report Export**: Copy individual patches or export a Markdown security audit report.
 
-### 4. 💥 PR Blast Radius & Regression Simulator (`/impact`)
-* **Predictive Impact Analysis**: Select a modified file or paste a unified PR git diff to evaluate the downstream ripple effect across the codebase.
-* **Blast Radius Score (0–100)**: Assesses risk level (`LOW`, `MEDIUM`, `HIGH`, `CRITICAL`) and identifies all dependent callers.
-* **Auto-Generated Regression Tests**: Automatically synthesizes unit test suites (Jest / Pytest) targeting the affected interfaces.
+### 4. PR Blast Radius Simulator (`/impact`)
+- **Downstream Impact Analysis**: Accepts a target file or unified git diff to trace direct and transitive callers across the codebase.
+- **Risk Scoring**: Assigns a 0–100 blast radius score (`LOW`, `MEDIUM`, `HIGH`, `CRITICAL`) based on caller depth and coupling.
+- **Test Stub Generation**: Generates Jest or Pytest regression tests covering modified interfaces.
 
-### 5. 🚨 Incident Log Investigation Studio (`/investigations`)
-* **Automated Secret Redaction**: Sanitizes high-entropy bearer tokens, API keys, and credentials before analysis.
-* **Stack Trace Correlation**: Extracts file paths and line coordinates from raw application `.log` or `.txt` extracts and matches them against the indexed codebase.
-* **6-Section Hypothesis Report**: Generates an evidence-backed incident post-mortem with an interactive remediation checklist.
+### 5. Incident Log Triage (`/investigations`)
+- **Pre-Ingestion Secret Redaction**: Strips bearer tokens, JWTs (`ey...`), and API keys (`sk-...`) before processing logs.
+- **Stack Trace Correlation**: Parses file paths and line numbers from `.log` or `.txt` uploads and links them to indexed code chunks.
+- **Structured Triage Report**: Produces a root-cause hypothesis and remediation checklist backed by codebase evidence.
 
-### 6. 📊 Quantitative RAG Evaluation Matrix (`/evaluation`)
-* Built-in benchmarking suite evaluating architectural scenarios across gold-standard target methods.
-* Computes **Recall@5** (100% Hit Rate) and **Mean Reciprocal Rank (MRR: 0.70)**.
+### 6. RAG Evaluation Suite (`/evaluation`)
+- Runs benchmark queries against gold-standard target functions, reporting **Recall@5** (`100%`) and **Mean Reciprocal Rank** (`MRR: 0.70`).
 
 ---
 
-## 🛠️ Technology Stack
+## Tech Stack
 
-| Layer | Technologies Used |
+| Layer | Technologies |
 | :--- | :--- |
 | **Frontend** | React 18, Vite, TypeScript, Tailwind CSS, Lucide Icons, React Router 6 |
-| **Backend API** | Node.js 20, Express, TypeScript, Mongoose, JSON Web Tokens (JWT), Axios |
-| **Database** | MongoDB 6.0, Document Store, Multi-Tenant User Isolation |
-| **AI / Retrieval** | Python 3.11+, FastAPI, Pydantic, Persistent L2 Vector Store, BM25 Engine |
-| **DevOps & Cloud** | Multi-Stage Docker, Docker Compose, Nginx Reverse Proxy, GitHub Actions CI/CD |
+| **Backend API** | Node.js 20, Express, TypeScript, Mongoose, JWT, Axios |
+| **Database** | MongoDB 6.0 |
+| **AI & Retrieval** | Python 3.11+, FastAPI, Pydantic, L2 Vector Store, BM25 |
+| **Infrastructure** | Docker, Docker Compose, Nginx, GitHub Actions |
 
 ---
 
-## ⚡ Quickstart Guide
+## Quickstart
 
-### Option A: 1-Command Docker Compose (Production Setup)
+### Option A: Docker Compose
 
 ```bash
-# 1. Clone the repository
-git clone https://github.com/your-username/RepoPilot-AI.git
-cd RepoPilot-AI
+git clone [https://github.com/TusharKothari08/RepoBuilder.git](https://github.com/TusharKothari08/RepoBuilder.git)
+cd RepoBuilder
 
-# 2. Launch complete platform with Docker Compose
 docker compose up --build -d
-
-# 3. Access in browser:
-# Frontend UI: http://localhost
-# Backend API: http://localhost:5000/api/health
-# AI Service:  http://localhost:8000/docs
 ```
 
-### Option B: Local Native Development (Windows / macOS / Linux)
+- **Frontend:** `http://localhost`
+- **Backend Health:** `http://localhost:5000/api/health`
+- **AI Service Docs:** `http://localhost:8000/docs`
 
-#### 1. Start Services
-On Windows, run the automated launch script:
+### Option B: Local Development
+
+On Windows, start all three services with:
 ```powershell
 .\start-all.ps1
 ```
 
-Or start each tier manually:
+Or run each tier manually:
 
 ```bash
-# Terminal 1: AI & Retrieval Engine
+# Terminal 1: AI & Retrieval Service
 cd ai-service
 pip install -r requirements.txt
 uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 
-# Terminal 2: Application Backend
+# Terminal 2: Node.js Backend
 cd backend
 npm install
 npm run dev
 
-# Terminal 3: React Developer Frontend
+# Terminal 3: React Frontend
 cd frontend
 npm install
 npm run dev
 ```
 
-#### 2. Open the Platform
-* Open your browser at **[http://localhost:5173](http://localhost:5173)**.
-* Click **"Quickstart Guest Sandbox Account"** to sign in instantly.
-* Click **"Load Sample Payment Microservice"** to begin exploring RAG answers, architecture graphs, and security audits.
+Open **[http://localhost:5173](http://localhost:5173)**, click **Quickstart Guest Sandbox Account**, and select **Load Sample Payment Microservice** to test the platform.
 
 ---
 
-## 🧪 Automated Testing & Quality Assurance
+## Testing
 
-RepoPilot AI includes **27 automated tests** spanning unit, integration, and security layers:
+The repository includes **27 automated tests** across the AI engine and backend:
 
 ```bash
-# Run AI Service & RAG Engine Tests (17 tests)
+# AI Service & RAG Tests (17 tests)
 cd ai-service
 pytest tests -v
 
-# Run Backend Access Control & JWT Tests (10 tests)
+# Backend Auth & Tenant Isolation Tests (10 tests)
 cd backend
 npm test
 
-# Verify Frontend Production Build
+# Frontend Typecheck & Production Build
 cd frontend
 npm run build
 ```
 
 ---
 
-## 🔒 Security & Safe Ingestion Safeguards
+## Security Controls
 
-1. **Zip Slip Prevention**: Validates canonical path extraction for incoming repository archives, strictly aborting on directory traversal sequences (`../`).
-2. **Multi-Tenant Isolation**: Enforces repository ownership checks on every protected REST route via `repoAccessGuard`.
-3. **Automated Secret Redaction**: High-entropy tokens (`Bearer ...`, `ey...`, `sk-...`) are sanitized prior to log ingestion.
-4. **Rate Limiting**: Sliding window rate-limiting middleware defends against API abuse.
+- **Zip Slip Protection**: Validates canonical extraction paths on uploaded archives and rejects directory traversal (`../`).
+- **Tenant Isolation**: `repoAccessGuard` verifies repository ownership on every protected API route.
+- **Log Sanitization**: Redacts high-entropy credentials before logs reach the LLM pipeline.
+- **Rate Limiting**: Sliding-window middleware protects API endpoints against request spikes.
 
 ---
 
-## 📄 License
+## License
 
-This project is licensed under the **MIT License** — see the [LICENSE](LICENSE) file for details.
+Licensed under the [MIT License](LICENSE).
