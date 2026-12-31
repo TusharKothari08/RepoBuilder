@@ -31,6 +31,7 @@ class Settings(BaseSettings):
     AI_SERVICE_HMAC_MAX_SKEW_SECONDS: int = 300
     REQUIRE_AUTH: bool = True
     PROTECT_METRICS: bool = False
+    METRICS_TOKEN: str = ""
 
     # Network & CORS (restrictive by default — internal service only)
     ALLOWED_ORIGINS: str = ""

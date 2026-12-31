@@ -4,11 +4,18 @@ import path from "path";
 import { AuthRequest } from "../middleware/authGuard";
 import { Repository } from "../models/Repository";
 import { EvaluationRun } from "../models/EvaluationRun";
+import { Conversation } from "../models/Conversation";
+import { Message } from "../models/Message";
+import { Investigation } from "../models/Investigation";
 import { GitHubService, isPathStrictlyInside } from "../services/gitHubService";
 import { AIServiceClient } from "../services/aiServiceClient";
 import { enqueueIngestionJob, getIngestionJobStatus } from "../queues/ingestionQueue";
 import { config } from "../config/env";
 import { logger } from "../utils/logger";
+
+function serverErrorMessage(err: any, fallback: string): string {
+  return config.isProduction ? fallback : err?.message || fallback;
+}
 
 export interface TreeNode {
   name: string;
@@ -210,9 +217,10 @@ export class RepoController {
         data: repos,
       });
     } catch (err: any) {
+      logger.error({ err, requestId: req.requestId }, "Failed to list repositories");
       res.status(500).json({
         success: false,
-        error: { message: err.message, code: "SERVER_ERROR" },
+        error: { message: serverErrorMessage(err, "Failed to list repositories."), code: "SERVER_ERROR" },
       });
     }
   }
@@ -247,9 +255,10 @@ export class RepoController {
         },
       });
     } catch (err: any) {
+      logger.error({ err, requestId: req.requestId }, "Failed to build repository file tree");
       res.status(500).json({
         success: false,
-        error: { message: err.message, code: "TREE_ERROR" },
+        error: { message: serverErrorMessage(err, "Failed to load repository tree."), code: "TREE_ERROR" },
       });
     }
   }
@@ -307,9 +316,10 @@ export class RepoController {
         },
       });
     } catch (err: any) {
+      logger.error({ err, requestId: req.requestId }, "Failed to read repository file");
       res.status(500).json({
         success: false,
-        error: { message: err.message, code: "FILE_READ_ERROR" },
+        error: { message: serverErrorMessage(err, "Failed to read repository file."), code: "FILE_READ_ERROR" },
       });
     }
   }
@@ -326,17 +336,27 @@ export class RepoController {
         fs.rmSync(repoDir, { recursive: true, force: true });
       }
 
-      await EvaluationRun.deleteMany({ repoId: repo._id });
+      const conversations = await Conversation.find({ repoId: repo._id }).select("_id").lean();
+      const conversationIds = conversations.map((c) => c._id);
+      if (conversationIds.length > 0) {
+        await Message.deleteMany({ conversationId: { $in: conversationIds } });
+      }
+      await Promise.all([
+        Conversation.deleteMany({ repoId: repo._id }),
+        Investigation.deleteMany({ repoId: repo._id }),
+        EvaluationRun.deleteMany({ repoId: repo._id }),
+      ]);
       await Repository.findByIdAndDelete(repoId);
 
       res.status(200).json({
         success: true,
-        message: "Repository and indexed vectors successfully removed.",
+        message: "Repository, conversations, investigations, and indexed vectors successfully removed.",
       });
     } catch (err: any) {
+      logger.error({ err, requestId: req.requestId }, "Failed to delete repository");
       res.status(500).json({
         success: false,
-        error: { message: err.message, code: "DELETE_ERROR" },
+        error: { message: serverErrorMessage(err, "Failed to delete repository."), code: "DELETE_ERROR" },
       });
     }
   }
@@ -425,9 +445,10 @@ export class RepoController {
         .lean();
       res.status(200).json({ success: true, data: latest });
     } catch (err: any) {
+      logger.error({ err, requestId: req.requestId }, "Failed to fetch latest evaluation summary");
       res.status(500).json({
         success: false,
-        error: { message: err.message, code: "EVAL_SUMMARY_ERROR" },
+        error: { message: serverErrorMessage(err, "Failed to fetch evaluation summary."), code: "EVAL_SUMMARY_ERROR" },
       });
     }
   }

@@ -3,7 +3,13 @@ import { AuthRequest } from "../middleware/authGuard";
 import { Conversation } from "../models/Conversation";
 import { Message } from "../models/Message";
 import { AIServiceClient } from "../services/aiServiceClient";
+import { config } from "../config/env";
+import { logger } from "../utils/logger";
 import mongoose from "mongoose";
+
+function serverErrorMessage(err: any, fallback: string): string {
+  return config.isProduction ? fallback : err?.message || fallback;
+}
 
 export class ChatController {
   static async listConversations(req: AuthRequest, res: Response): Promise<void> {
@@ -19,9 +25,10 @@ export class ChatController {
         data: conversations,
       });
     } catch (err: any) {
+      logger.error({ err, requestId: req.requestId }, "Failed to list conversations");
       res.status(500).json({
         success: false,
-        error: { message: err.message, code: "CONVERSATIONS_LIST_ERROR" },
+        error: { message: serverErrorMessage(err, "Failed to list conversations."), code: "CONVERSATIONS_LIST_ERROR" },
       });
     }
   }
@@ -42,9 +49,10 @@ export class ChatController {
         data: conversation,
       });
     } catch (err: any) {
+      logger.error({ err, requestId: req.requestId }, "Failed to create conversation");
       res.status(500).json({
         success: false,
-        error: { message: err.message, code: "CONVERSATION_CREATE_ERROR" },
+        error: { message: serverErrorMessage(err, "Failed to create conversation."), code: "CONVERSATION_CREATE_ERROR" },
       });
     }
   }
@@ -81,9 +89,10 @@ export class ChatController {
         data: messages,
       });
     } catch (err: any) {
+      logger.error({ err, requestId: req.requestId }, "Failed to fetch messages");
       res.status(500).json({
         success: false,
-        error: { message: err.message, code: "MESSAGES_FETCH_ERROR" },
+        error: { message: serverErrorMessage(err, "Failed to fetch messages."), code: "MESSAGES_FETCH_ERROR" },
       });
     }
   }
@@ -146,6 +155,15 @@ export class ChatController {
         convId = autoConv._id.toString();
       }
 
+      // Fetch prior conversation history BEFORE persisting the new question to avoid duplicating it in the LLM prompt
+      const recentMessages = await Message.find({ conversationId: convId })
+        .sort({ createdAt: -1 })
+        .limit(6);
+
+      const conversationHistory = recentMessages
+        .reverse()
+        .map((m) => ({ role: m.sender, content: m.content }));
+
       // Save user question message
       const userMessage = await Message.create({
         conversationId: convId,
@@ -155,15 +173,6 @@ export class ChatController {
         citations: [],
         retrievedChunks: [],
       });
-
-      // Fetch recent history
-      const recentMessages = await Message.find({ conversationId: convId })
-        .sort({ createdAt: -1 })
-        .limit(6);
-      
-      const conversationHistory = recentMessages
-        .reverse()
-        .map((m) => ({ role: m.sender, content: m.content }));
 
       // Call AI Service
       const aiResponse = await AIServiceClient.askRAG(
@@ -220,9 +229,10 @@ export class ChatController {
         },
       });
     } catch (err: any) {
+      logger.error({ err, requestId: req.requestId }, "RAG question answering failed");
       res.status(500).json({
         success: false,
-        error: { message: err.message || "Failed to generate answer", code: "RAG_ERROR" },
+        error: { message: serverErrorMessage(err, "Failed to generate answer."), code: "RAG_ERROR" },
       });
     }
   }

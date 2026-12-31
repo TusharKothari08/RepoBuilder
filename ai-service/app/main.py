@@ -1,9 +1,10 @@
 """Main FastAPI Application Entrypoint for RepoPilot AI Service."""
+import hmac
 from contextlib import asynccontextmanager
 import time
 import uuid
 
-from fastapi import Depends, FastAPI, Request
+from fastapi import Depends, FastAPI, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 
@@ -125,7 +126,16 @@ app.include_router(impact.router, dependencies=auth_deps)
 @app.get("/metrics", include_in_schema=False)
 async def prometheus_metrics(request: Request):
     if settings.PROTECT_METRICS:
-        await verify_service_auth(request, request.headers.get("X-Internal-API-Key"))
+        if settings.METRICS_TOKEN:
+            auth = request.headers.get("Authorization", "")
+            provided = auth[7:].strip() if auth.startswith("Bearer ") else ""
+            if not hmac.compare_digest(provided.encode("utf-8"), settings.METRICS_TOKEN.encode("utf-8")):
+                raise HTTPException(
+                    status_code=status.HTTP_401_UNAUTHORIZED,
+                    detail="Invalid or missing metrics bearer token.",
+                )
+        else:
+            await verify_service_auth(request, request.headers.get("X-Internal-API-Key"))
     data, content_type = render_metrics()
     return Response(content=data, media_type=content_type)
 

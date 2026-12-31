@@ -9,4 +9,3 @@ prometheus-client>=0.20.0
 # Optional local neural embeddings (uncomment if using EMBEDDING_PROVIDER=fastembed or sentence_transformers):
 # fastembed>=0.3.6
 # sentence-transformers>=3.0.0
-pytest>=8.0.0

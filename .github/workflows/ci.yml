@@ -49,7 +49,7 @@ jobs:
         working-directory: ai-service
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          pip install -r requirements-dev.txt
 
       - name: Run Pytest Suite
         working-directory: ai-service
@@ -90,4 +90,13 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Validate Docker Compose Configuration
-        run: docker compose config
+        env:
+          MONGO_ROOT_USER: ci_user
+          MONGO_ROOT_PASSWORD: ci_mongo_password_placeholder_32ch
+          REDIS_PASSWORD: ci_redis_password_placeholder_32ch
+          QDRANT_API_KEY: ci_qdrant_api_key_placeholder_32ch
+          JWT_SECRET: ci_jwt_secret_placeholder_min_32_chars_long
+          JWT_REFRESH_SECRET: ci_jwt_refresh_secret_placeholder_32_chars
+          AI_SERVICE_API_KEY: ci_ai_service_api_key_placeholder_32_chars
+          CORS_ORIGIN: https://example.com
+        run: docker compose config --quiet

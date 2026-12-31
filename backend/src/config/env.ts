@@ -53,7 +53,7 @@ export const config = {
     "repopilot-dev-internal-ai-service-key-32-chars"
   ),
   aiServiceHmacEnabled: process.env.AI_SERVICE_HMAC_ENABLED === "true",
-  aiServiceTimeoutMs: parseInt(process.env.AI_SERVICE_TIMEOUT_MS || "60000", 10),
+  aiServiceTimeoutMs: parseInt(process.env.AI_SERVICE_TIMEOUT_MS || "120000", 10),
 
   // Metrics & observability
   logLevel: process.env.LOG_LEVEL || (isProduction ? "info" : "debug"),

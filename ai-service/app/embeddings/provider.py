@@ -116,7 +116,11 @@ class GeminiEmbeddingProvider(BaseEmbeddingProvider):
     def embed_documents(self, texts: List[str]) -> List[List[float]]:
         if not texts:
             return []
-        url = f"https://generativelanguage.googleapis.com/v1beta/{self.model_name}:batchEmbedContents?key={self.api_key}"
+        url = f"https://generativelanguage.googleapis.com/v1beta/{self.model_name}:batchEmbedContents"
+        headers = {
+            "Content-Type": "application/json",
+            "x-goog-api-key": self.api_key,
+        }
         vectors: List[List[float]] = []
         start = time.time()
         try:
@@ -130,7 +134,7 @@ class GeminiEmbeddingProvider(BaseEmbeddingProvider):
                 }
                 body = _post_with_retries(
                     url,
-                    {"Content-Type": "application/json"},
+                    headers,
                     payload,
                     settings.HTTP_TIMEOUT_SECONDS,
                     settings.HTTP_MAX_RETRIES,

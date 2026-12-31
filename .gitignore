@@ -18,6 +18,7 @@ out/
 .env
 .env.local
 .env.production
+monitoring/metrics_token
 *.pem
 id_rsa
 id_rsa.pub

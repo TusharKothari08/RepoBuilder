@@ -2,7 +2,13 @@ import { Response } from "express";
 import { AuthRequest } from "../middleware/authGuard";
 import { Investigation } from "../models/Investigation";
 import { AIServiceClient } from "../services/aiServiceClient";
+import { config } from "../config/env";
+import { logger } from "../utils/logger";
 import mongoose from "mongoose";
+
+function serverErrorMessage(err: any, fallback: string): string {
+  return config.isProduction ? fallback : err?.message || fallback;
+}
 
 export class InvestigationController {
   static async investigateLog(req: AuthRequest, res: Response): Promise<void> {
@@ -75,9 +81,10 @@ export class InvestigationController {
         data: investigation,
       });
     } catch (err: any) {
+      logger.error({ err, requestId: req.requestId }, "Log investigation failed");
       res.status(500).json({
         success: false,
-        error: { message: err.message || "Failed to analyze log file", code: "INVESTIGATION_ERROR" },
+        error: { message: serverErrorMessage(err, "Failed to analyze log file."), code: "INVESTIGATION_ERROR" },
       });
     }
   }
@@ -95,9 +102,10 @@ export class InvestigationController {
         data: investigations,
       });
     } catch (err: any) {
+      logger.error({ err, requestId: req.requestId }, "Failed to list investigations");
       res.status(500).json({
         success: false,
-        error: { message: err.message, code: "LIST_ERROR" },
+        error: { message: serverErrorMessage(err, "Failed to list investigations."), code: "LIST_ERROR" },
       });
     }
   }
@@ -132,9 +140,10 @@ export class InvestigationController {
         data: investigation,
       });
     } catch (err: any) {
+      logger.error({ err, requestId: req.requestId }, "Failed to fetch investigation");
       res.status(500).json({
         success: false,
-        error: { message: err.message, code: "FETCH_ERROR" },
+        error: { message: serverErrorMessage(err, "Failed to fetch investigation report."), code: "FETCH_ERROR" },
       });
     }
   }

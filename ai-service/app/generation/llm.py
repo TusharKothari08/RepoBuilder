@@ -152,8 +152,12 @@ class GeminiLLMProvider(BaseLLMProvider):
     ) -> Tuple[str, List[CitationItem], str, bool]:
         url = (
             f"https://generativelanguage.googleapis.com/v1beta/models/"
-            f"{self.model_name}:generateContent?key={self.api_key}"
+            f"{self.model_name}:generateContent"
         )
+        headers = {
+            "Content-Type": "application/json",
+            "x-goog-api-key": self.api_key,
+        }
         contents = []
         if conversation_history:
             for item in conversation_history[-6:]:
@@ -172,7 +176,7 @@ class GeminiLLMProvider(BaseLLMProvider):
         try:
             data = _post_with_retries(
                 url,
-                {"Content-Type": "application/json"},
+                headers,
                 payload,
                 settings.HTTP_TIMEOUT_SECONDS,
                 settings.HTTP_MAX_RETRIES,
