@@ -3,9 +3,12 @@ import fs from "fs";
 import path from "path";
 import { AuthRequest } from "../middleware/authGuard";
 import { Repository } from "../models/Repository";
-import { GitHubService } from "../services/gitHubService";
+import { EvaluationRun } from "../models/EvaluationRun";
+import { GitHubService, isPathStrictlyInside } from "../services/gitHubService";
 import { AIServiceClient } from "../services/aiServiceClient";
+import { enqueueIngestionJob, getIngestionJobStatus } from "../queues/ingestionQueue";
 import { config } from "../config/env";
+import { logger } from "../utils/logger";
 
 export interface TreeNode {
   name: string;
@@ -31,7 +34,7 @@ function buildFileTree(dir: string, baseDir: string): TreeNode[] {
         type: "directory",
         children: buildFileTree(fullPath, baseDir),
       });
-    } else {
+    } else if (entry.isFile()) {
       const stats = fs.statSync(fullPath);
       nodes.push({
         name: entry.name,
@@ -42,7 +45,6 @@ function buildFileTree(dir: string, baseDir: string): TreeNode[] {
     }
   }
 
-  // Sort directories first, then alphabetically
   return nodes.sort((a, b) => {
     if (a.type === b.type) return a.name.localeCompare(b.name);
     return a.type === "directory" ? -1 : 1;
@@ -55,7 +57,7 @@ export class RepoController {
       const { url, branch } = req.body;
       const userId = req.user?.id;
 
-      if (!url) {
+      if (!url || typeof url !== "string") {
         res.status(400).json({
           success: false,
           error: { message: "Repository URL is required.", code: "URL_REQUIRED" },
@@ -64,11 +66,11 @@ export class RepoController {
       }
 
       const meta = GitHubService.parseRepoUrl(url);
-      const targetBranch = branch || meta.defaultBranch;
+      const targetBranch = typeof branch === "string" && branch.trim() ? branch.trim() : meta.defaultBranch;
 
       // Check if user already imported this repo
       let repo = await Repository.findOne({ userId, fullName: meta.fullName });
-      if (repo && (repo.status === "COMPLETED" || repo.status === "INDEXING")) {
+      if (repo && ["COMPLETED", "INDEXING", "DOWNLOADING", "QUEUED"].includes(repo.status)) {
         res.status(409).json({
           success: false,
           error: {
@@ -85,68 +87,51 @@ export class RepoController {
           userId,
           name: meta.repo,
           fullName: meta.fullName,
-          url,
+          url: url.trim(),
           branch: targetBranch,
           status: "QUEUED",
+          ingestionProgress: 0,
         });
       } else {
         repo.status = "QUEUED";
+        repo.branch = targetBranch;
+        repo.ingestionProgress = 0;
         repo.errorMessage = undefined;
         await repo.save();
       }
 
-      // Respond immediately with QUEUED status
+      // Enqueue durable background job in BullMQ / Redis (replaces setImmediate)
+      try {
+        const job = await enqueueIngestionJob({
+          repoId: repo._id.toString(),
+          userId: String(userId),
+          owner: meta.owner,
+          repoName: meta.repo,
+          fullName: meta.fullName,
+          branch: targetBranch,
+          requestId: req.requestId,
+        });
+        repo.ingestionJobId = job.id;
+        await repo.save();
+      } catch (queueErr: any) {
+        logger.error({ err: queueErr.message, repoId: repo._id.toString() }, "Failed to enqueue ingestion job");
+        repo.status = "FAILED";
+        repo.errorMessage = "Ingestion queue is temporarily unavailable. Please retry.";
+        await repo.save();
+        res.status(503).json({
+          success: false,
+          error: {
+            message: "Background ingestion queue is unavailable. Please ensure Redis and the worker are running.",
+            code: "QUEUE_UNAVAILABLE",
+          },
+        });
+        return;
+      }
+
       res.status(202).json({
         success: true,
-        message: "Repository import queued.",
+        message: "Repository import enqueued for durable background processing.",
         data: repo,
-      });
-
-      // Background process: download and index
-      setImmediate(async () => {
-        const repoId = repo!._id.toString();
-        const localDir = path.join(config.uploadDir, "repos", repoId);
-
-        try {
-          repo!.status = "DOWNLOADING";
-          await repo!.save();
-
-          const extractedFiles = await GitHubService.downloadAndExtractFiles(
-            meta.owner,
-            meta.repo,
-            targetBranch,
-            localDir
-          );
-
-          repo!.status = "INDEXING";
-          repo!.localPath = localDir;
-          repo!.totalFiles = extractedFiles.length;
-          await repo!.save();
-
-          // Send to AI service
-          const ingestPayload = {
-            repo_id: repoId,
-            repo_name: meta.fullName,
-            branch: targetBranch,
-            commit_sha: "HEAD",
-            files: extractedFiles.map((f) => ({
-              file_path: f.filePath,
-              content: f.content,
-            })),
-          };
-
-          const aiResp = await AIServiceClient.ingest(ingestPayload);
-
-          repo!.status = "COMPLETED";
-          repo!.totalChunks = aiResp.stats.total_chunks;
-          repo!.indexedAt = new Date();
-          await repo!.save();
-        } catch (err: any) {
-          console.error(`[Ingest Error] Repo ${repoId}:`, err);
-          repo!.status = "FAILED";
-          repo!.errorMessage = err.message || "Failed to download or index repository.";
-          await repo!.save();
-        }
       });
     } catch (err: any) {
       res.status(400).json({
@@ -154,6 +139,67 @@ export class RepoController {
         error: { message: err.message || "Failed to process repository URL", code: "IMPORT_ERROR" },
       });
     }
+  }
+
+  static async retryImport(req: AuthRequest, res: Response): Promise<void> {
+    try {
+      const repo = (req as any).repository;
+      if (repo.status !== "FAILED") {
+        res.status(409).json({
+          success: false,
+          error: {
+            message: `Only FAILED repositories can be retried (current status: ${repo.status}).`,
+            code: "INVALID_STATE",
+          },
+        });
+        return;
+      }
+
+      const meta = GitHubService.parseRepoUrl(repo.url);
+      repo.status = "QUEUED";
+      repo.errorMessage = undefined;
+      repo.ingestionProgress = 0;
+
+      const job = await enqueueIngestionJob({
+        repoId: repo._id.toString(),
+        userId: String(req.user?.id),
+        owner: meta.owner,
+        repoName: meta.repo,
+        fullName: meta.fullName,
+        branch: repo.branch || meta.defaultBranch,
+        requestId: req.requestId,
+      });
+
+      repo.ingestionJobId = job.id;
+      await repo.save();
+
+      res.status(202).json({
+        success: true,
+        message: "Repository ingestion re-queued.",
+        data: repo,
+      });
+    } catch (err: any) {
+      logger.error({ err: err.message }, "Retry import failed");
+      res.status(503).json({
+        success: false,
+        error: { message: err.message || "Failed to re-queue ingestion job.", code: "QUEUE_UNAVAILABLE" },
+      });
+    }
+  }
+
+  static async getIngestionStatus(req: AuthRequest, res: Response): Promise<void> {
+    const repo = (req as any).repository;
+    const jobStatus = repo.ingestionJobId ? await getIngestionJobStatus(repo.ingestionJobId) : null;
+    res.status(200).json({
+      success: true,
+      data: {
+        repoId: repo._id,
+        status: repo.status,
+        progress: repo.ingestionProgress ?? (repo.status === "COMPLETED" ? 100 : 0),
+        errorMessage: repo.errorMessage,
+        job: jobStatus,
+      },
+    });
   }
 
   static async listRepos(req: AuthRequest, res: Response): Promise<void> {
@@ -172,7 +218,6 @@ export class RepoController {
   }
 
   static async getRepo(req: AuthRequest, res: Response): Promise<void> {
-    // repoAccessGuard verified ownership and attached repository
     const repo = (req as any).repository;
     res.status(200).json({
       success: true,
@@ -222,12 +267,18 @@ export class RepoController {
         return;
       }
 
-      const repoDir = repo.localPath || path.join(config.uploadDir, "repos", repo._id.toString());
-      const normalizedReqPath = path.normalize(filePathQuery).replace(/^(\.\.(\/|\\|$))+/, "");
-      const fullPath = path.join(repoDir, normalizedReqPath);
+      if (filePathQuery.includes("\0") || filePathQuery.includes("..")) {
+        res.status(403).json({
+          success: false,
+          error: { message: "Access denied. Invalid file path.", code: "FORBIDDEN_PATH" },
+        });
+        return;
+      }
 
-      // Path traversal security check
-      if (!path.resolve(fullPath).startsWith(path.resolve(repoDir))) {
+      const repoDir = repo.localPath || path.join(config.uploadDir, "repos", repo._id.toString());
+      const fullPath = path.resolve(repoDir, filePathQuery);
+
+      if (!isPathStrictlyInside(repoDir, fullPath)) {
         res.status(403).json({
           success: false,
           error: { message: "Access denied. Path traversal detected.", code: "FORBIDDEN_PATH" },
@@ -268,15 +319,14 @@ export class RepoController {
       const repo = (req as any).repository;
       const repoId = repo._id.toString();
 
-      // Delete from vector store
-      await AIServiceClient.deleteRepoIndex(repoId);
+      await AIServiceClient.deleteRepoIndex(repoId, req.requestId);
 
-      // Clean local directory
       const repoDir = repo.localPath || path.join(config.uploadDir, "repos", repoId);
       if (fs.existsSync(repoDir)) {
         fs.rmSync(repoDir, { recursive: true, force: true });
       }
 
+      await EvaluationRun.deleteMany({ repoId: repo._id });
       await Repository.findByIdAndDelete(repoId);
 
       res.status(200).json({
@@ -294,12 +344,12 @@ export class RepoController {
   static async getArchitecture(req: AuthRequest, res: Response): Promise<void> {
     try {
       const repo = (req as any).repository;
-      const data = await AIServiceClient.getArchitecture(repo._id.toString());
+      const data = await AIServiceClient.getArchitecture(repo._id.toString(), req.requestId);
       res.status(200).json({ success: true, data });
     } catch (err: any) {
-      res.status(500).json({
+      res.status(err.response?.status || 502).json({
         success: false,
-        error: { message: err.message || "Failed to load architecture graph", code: "ARCH_ERROR" },
+        error: { message: err.response?.data?.detail || err.message || "Failed to load architecture graph", code: "ARCH_ERROR" },
       });
     }
   }
@@ -307,12 +357,12 @@ export class RepoController {
   static async getSecurityAudit(req: AuthRequest, res: Response): Promise<void> {
     try {
       const repo = (req as any).repository;
-      const data = await AIServiceClient.scanSecurity(repo._id.toString());
+      const data = await AIServiceClient.scanSecurity(repo._id.toString(), req.requestId);
       res.status(200).json({ success: true, data });
     } catch (err: any) {
-      res.status(500).json({
+      res.status(err.response?.status || 502).json({
         success: false,
-        error: { message: err.message || "Failed to run security audit", code: "SEC_ERROR" },
+        error: { message: err.response?.data?.detail || err.message || "Failed to run security audit", code: "SEC_ERROR" },
       });
     }
   }
@@ -321,16 +371,63 @@ export class RepoController {
     try {
       const repo = (req as any).repository;
       const { targetFile, gitDiff } = req.body;
-      const data = await AIServiceClient.analyzeImpact({
-        repo_id: repo._id.toString(),
-        target_file: targetFile,
-        git_diff: gitDiff,
-      });
+      const data = await AIServiceClient.analyzeImpact(
+        {
+          repo_id: repo._id.toString(),
+          target_file: targetFile,
+          git_diff: gitDiff,
+        },
+        req.requestId
+      );
       res.status(200).json({ success: true, data });
+    } catch (err: any) {
+      res.status(err.response?.status || 502).json({
+        success: false,
+        error: { message: err.response?.data?.detail || err.message || "Failed to analyze impact", code: "IMPACT_ERROR" },
+      });
+    }
+  }
+
+  static async runEvaluation(req: AuthRequest, res: Response): Promise<void> {
+    try {
+      const repo = (req as any).repository;
+      const aiResult = await AIServiceClient.runEvaluation(repo._id.toString(), req.requestId);
+
+      // Persist real benchmark result in MongoDB so dashboard/sidebar display live metrics
+      await EvaluationRun.create({
+        userId: req.user?.id,
+        repoId: repo._id,
+        benchmarkName: aiResult.benchmark_name,
+        totalQuestions: aiResult.total_questions,
+        hits: aiResult.hits,
+        recallAtK: aiResult.recall_at_k,
+        meanReciprocalRank: aiResult.mean_reciprocal_rank,
+        durationMs: aiResult.duration_ms,
+        results: aiResult.results || [],
+      });
+
+      res.status(200).json({ success: true, data: aiResult });
+    } catch (err: any) {
+      res.status(err.response?.status || 502).json({
+        success: false,
+        error: {
+          message: err.response?.data?.detail || err.message || "Failed to run evaluation benchmark",
+          code: "EVAL_ERROR",
+        },
+      });
+    }
+  }
+
+  static async getLatestEvaluationSummary(req: AuthRequest, res: Response): Promise<void> {
+    try {
+      const latest = await EvaluationRun.findOne({ userId: req.user?.id })
+        .sort({ createdAt: -1 })
+        .lean();
+      res.status(200).json({ success: true, data: latest });
     } catch (err: any) {
       res.status(500).json({
         success: false,
-        error: { message: err.message || "Failed to analyze impact", code: "IMPACT_ERROR" },
+        error: { message: err.message, code: "EVAL_SUMMARY_ERROR" },
       });
     }
   }

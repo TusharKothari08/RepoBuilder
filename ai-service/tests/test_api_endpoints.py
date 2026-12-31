@@ -1,8 +1,11 @@
 """Integration tests for FastAPI endpoints."""
+import os
 from fastapi.testclient import TestClient
 from app.main import app
 
 client = TestClient(app)
+AUTH_HEADERS = {"X-Internal-API-Key": os.environ["AI_SERVICE_API_KEY"]}
+
 
 def test_health_endpoint():
     response = client.get("/api/health")
@@ -11,9 +14,11 @@ def test_health_endpoint():
     assert data["status"] == "HEALTHY"
     assert "version" in data
     assert "active_embedding_provider" in data
+    assert data["vector_store"]["backend"] == "local_json"
+
 
 def test_ingest_and_query_flow():
-    # 1. Ingest sample payload
+    # 1. Ingest sample payload (authenticated)
     ingest_payload = {
         "repo_id": "api_test_repo",
         "repo_name": "test/api-repo",
@@ -27,7 +32,7 @@ def test_ingest_and_query_flow():
             }
         ]
     }
-    ingest_resp = client.post("/api/ingest", json=ingest_payload)
+    ingest_resp = client.post("/api/ingest", json=ingest_payload, headers=AUTH_HEADERS)
     assert ingest_resp.status_code == 200
     ingest_data = ingest_resp.json()
     assert ingest_data["status"] == "SUCCESS"
@@ -38,7 +43,7 @@ def test_ingest_and_query_flow():
         "repo_id": "api_test_repo",
         "query": "calculate_discount"
     }
-    search_resp = client.post("/api/query/search", json=search_payload)
+    search_resp = client.post("/api/query/search", json=search_payload, headers=AUTH_HEADERS)
     assert search_resp.status_code == 200
     search_data = search_resp.json()
     assert search_data["total_results"] >= 1
@@ -49,7 +54,7 @@ def test_ingest_and_query_flow():
         "repo_id": "api_test_repo",
         "query": "How is discount calculated?"
     }
-    rag_resp = client.post("/api/query/rag", json=rag_payload)
+    rag_resp = client.post("/api/query/rag", json=rag_payload, headers=AUTH_HEADERS)
     assert rag_resp.status_code == 200
     rag_data = rag_resp.json()
     assert "answer" in rag_data
@@ -57,5 +62,5 @@ def test_ingest_and_query_flow():
     assert rag_data["citations"][0]["file_path"] == "src/math.py"
 
     # 4. Clean up test repository
-    del_resp = client.delete("/api/ingest/api_test_repo")
+    del_resp = client.delete("/api/ingest/api_test_repo", headers=AUTH_HEADERS)
     assert del_resp.status_code == 200

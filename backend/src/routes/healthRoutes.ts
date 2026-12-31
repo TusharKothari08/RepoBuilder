@@ -1,18 +1,29 @@
-import { Router, Request, Response } from "express";
-import { AIServiceClient } from "../services/aiServiceClient";
+import { Router, Response } from "express";
 import mongoose from "mongoose";
+import { AIServiceClient } from "../services/aiServiceClient";
+import { pingRedis } from "../config/redis";
+import { AuthRequest } from "../middleware/authGuard";
 
 const router = Router();
 
-router.get("/", async (req: Request, res: Response) => {
+router.get("/", async (req: AuthRequest, res: Response) => {
   const dbStatus = mongoose.connection.readyState === 1 ? "CONNECTED" : "DISCONNECTED";
-  const aiHealth = await AIServiceClient.checkHealth();
+  const [redisHealth, aiHealth] = await Promise.all([
+    pingRedis(),
+    AIServiceClient.checkHealth(req.requestId),
+  ]);
 
-  res.status(200).json({
-    status: "HEALTHY",
+  const isHealthy =
+    dbStatus === "CONNECTED" &&
+    redisHealth.status === "CONNECTED" &&
+    aiHealth?.status === "HEALTHY";
+
+  res.status(isHealthy ? 200 : 503).json({
+    status: isHealthy ? "HEALTHY" : "DEGRADED",
     service: "RepoPilot AI Application Backend",
-    version: "1.0.0",
+    version: "2.0.0",
     database: dbStatus,
+    redis: redisHealth,
     aiService: aiHealth,
     timestamp: new Date().toISOString(),
   });

@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from "react";
-import axios from "axios";
-import { repoApi, Repository } from "../api";
+import { repoApi, evaluationApi, Repository } from "../api";
 import {
   BarChart3,
   Play,
@@ -66,11 +65,13 @@ export const EvaluationPage: React.FC = () => {
     setRunning(true);
 
     try {
-      const aiServiceUrl = import.meta.env.VITE_AI_SERVICE_URL || "http://localhost:8000";
-      const resp = await axios.post(`${aiServiceUrl}/api/evaluation/run/${selectedRepoId}`);
-      setBenchmarkResult(resp.data);
+      const data = await evaluationApi.run(selectedRepoId);
+      setBenchmarkResult(data);
     } catch (err: any) {
-      alert("Failed to run evaluation: " + (err.response?.data?.detail || err.message));
+      alert(
+        "Failed to run evaluation: " +
+          (err.response?.data?.error?.message || err.response?.data?.detail || err.message)
+      );
     } finally {
       setRunning(false);
     }

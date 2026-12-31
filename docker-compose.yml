@@ -1,18 +1,43 @@
-version: "3.8"
-
 services:
   mongodb:
     image: mongo:6.0
     container_name: repopilot-mongodb
-    restart: always
-    ports:
-      - "27017:27017"
+    restart: unless-stopped
     volumes:
       - mongo_data:/data/db
     networks:
-      - repopilot-net
+      - internal-net
     healthcheck:
       test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: repopilot-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - redis_data:/data
+    networks:
+      - internal-net
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  qdrant:
+    image: qdrant/qdrant:v1.12.4
+    container_name: repopilot-qdrant
+    restart: unless-stopped
+    volumes:
+      - qdrant_data:/qdrant/storage
+    networks:
+      - internal-net
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c ':> /dev/tcp/127.0.0.1/6333' || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -22,29 +47,43 @@ services:
       context: ./ai-service
       dockerfile: Dockerfile
     container_name: repopilot-ai-service
-    restart: always
-    ports:
-      - "8000:8000"
+    restart: unless-stopped
+    # Not exposed on host — reachable only from internal-net by backend & worker
+    expose:
+      - "8000"
     environment:
       - HOST=0.0.0.0
       - PORT=8000
       - ENVIRONMENT=production
-      - EMBEDDING_PROVIDER=deterministic_mock
-      - LLM_PROVIDER=deterministic_mock
+      - DEBUG=false
+      - REQUIRE_AUTH=true
+      - AI_SERVICE_API_KEY=${AI_SERVICE_API_KEY:?AI_SERVICE_API_KEY must be set (>= 32 chars)}
+      - AI_SERVICE_HMAC_ENABLED=${AI_SERVICE_HMAC_ENABLED:-true}
+      - VECTOR_STORE_BACKEND=qdrant
+      - QDRANT_URL=http://qdrant:6333
+      - QDRANT_API_KEY=${QDRANT_API_KEY:-}
+      - ALLOW_MOCK_PROVIDERS=false
+      - EMBEDDING_PROVIDER=${EMBEDDING_PROVIDER:-openai}
+      - EMBEDDING_MODEL_NAME=${EMBEDDING_MODEL_NAME:-text-embedding-3-small}
+      - LLM_PROVIDER=${LLM_PROVIDER:-openai}
+      - LLM_MODEL_NAME=${LLM_MODEL_NAME:-gpt-4o-mini}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - OLLAMA_BASE_URL=${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
       - CHUNK_SIZE_LINES=35
       - CHUNK_OVERLAP_LINES=7
       - HYBRID_ALPHA=0.65
-      # Optional external API keys:
-      # - OPENAI_API_KEY=${OPENAI_API_KEY:-}
-      # - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+    depends_on:
+      qdrant:
+        condition: service_healthy
     volumes:
-      - vector_data:/app/data
       - ./sample-data:/app/sample-data:ro
     networks:
-      - repopilot-net
+      - internal-net
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/api/health"]
-      interval: 10s
+      interval: 15s
       timeout: 5s
       retries: 5
 
@@ -53,46 +92,110 @@ services:
       context: ./backend
       dockerfile: Dockerfile
     container_name: repopilot-backend
-    restart: always
-    ports:
-      - "5000:5000"
+    restart: unless-stopped
+    expose:
+      - "5000"
     environment:
       - PORT=5000
       - NODE_ENV=production
       - MONGO_URI=mongodb://mongodb:27017/repopilot
-      - JWT_SECRET=repopilot-prod-jwt-super-secret-key-32-chars-min
-      - JWT_EXPIRES_IN=7d
+      - REDIS_URL=redis://redis:6379
+      - EMBEDDED_WORKER=false
+      - JWT_SECRET=${JWT_SECRET:?JWT_SECRET must be set (>= 32 chars)}
+      - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET:?JWT_REFRESH_SECRET must be set (>= 32 chars)}
+      - JWT_ACCESS_EXPIRES_IN=15m
+      - JWT_REFRESH_EXPIRES_IN=7d
       - AI_SERVICE_URL=http://ai-service:8000
-      - CORS_ORIGIN=http://localhost
+      - AI_SERVICE_API_KEY=${AI_SERVICE_API_KEY:?AI_SERVICE_API_KEY must be set (>= 32 chars)}
+      - AI_SERVICE_HMAC_ENABLED=${AI_SERVICE_HMAC_ENABLED:-true}
+      - METRICS_TOKEN=${METRICS_TOKEN:-}
+      - GITHUB_TOKEN=${GITHUB_TOKEN:-}
+      - CORS_ORIGIN=${CORS_ORIGIN:-http://localhost}
+      - TRUST_PROXY=1
     depends_on:
       mongodb:
+        condition: service_healthy
+      redis:
         condition: service_healthy
       ai-service:
         condition: service_healthy
     volumes:
       - upload_data:/app/uploads
-      - ./sample-data:/app/sample-data:ro
     networks:
-      - repopilot-net
+      - public-net
+      - internal-net
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:5000/api/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: repopilot-ingestion-worker
+    restart: unless-stopped
+    command: ["node", "dist/workers/ingestionWorker.js"]
+    environment:
+      - NODE_ENV=production
+      - MONGO_URI=mongodb://mongodb:27017/repopilot
+      - REDIS_URL=redis://redis:6379
+      - INGESTION_WORKER_CONCURRENCY=${INGESTION_WORKER_CONCURRENCY:-2}
+      - JWT_SECRET=${JWT_SECRET:?JWT_SECRET must be set (>= 32 chars)}
+      - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET:?JWT_REFRESH_SECRET must be set (>= 32 chars)}
+      - AI_SERVICE_URL=http://ai-service:8000
+      - AI_SERVICE_API_KEY=${AI_SERVICE_API_KEY:?AI_SERVICE_API_KEY must be set (>= 32 chars)}
+      - AI_SERVICE_HMAC_ENABLED=${AI_SERVICE_HMAC_ENABLED:-true}
+      - GITHUB_TOKEN=${GITHUB_TOKEN:-}
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      ai-service:
+        condition: service_healthy
+    volumes:
+      - upload_data:/app/uploads
+    networks:
+      - internal-net
 
   frontend:
     build:
       context: ./frontend
       dockerfile: Dockerfile
     container_name: repopilot-frontend
-    restart: always
+    restart: unless-stopped
     ports:
       - "80:80"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     networks:
-      - repopilot-net
+      - public-net
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    container_name: repopilot-prometheus
+    restart: unless-stopped
+    profiles: ["monitoring"]
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus_data:/prometheus
+    networks:
+      - internal-net
 
 networks:
-  repopilot-net:
+  public-net:
     driver: bridge
+  internal-net:
+    driver: bridge
+    internal: true
 
 volumes:
   mongo_data:
-  vector_data:
+  redis_data:
+  qdrant_data:
   upload_data:
+  prometheus_data:

@@ -12,6 +12,8 @@ export interface IRepository extends Document {
   totalChunks: number;
   errorMessage?: string;
   localPath?: string;
+  ingestionJobId?: string;
+  ingestionProgress?: number;
   indexedAt?: Date;
   createdAt: Date;
   updatedAt: Date;
@@ -35,6 +37,8 @@ const RepositorySchema = new Schema<IRepository>(
     totalChunks: { type: Number, default: 0 },
     errorMessage: { type: String },
     localPath: { type: String },
+    ingestionJobId: { type: String },
+    ingestionProgress: { type: Number, default: 0 },
     indexedAt: { type: Date },
   },
   { timestamps: true }

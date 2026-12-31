@@ -8,6 +8,7 @@ from app.ingestion.chunker import chunk_code_file
 from app.embeddings.provider import get_embedding_provider
 from app.vectorstore.store import PersistentVectorStore
 from app.core.config import settings
+from app.core.metrics import INGEST_CHUNKS_TOTAL
 
 router = APIRouter(prefix="/api/ingest", tags=["Ingestion"])
 
@@ -46,8 +47,13 @@ def ingest_repository(req: IngestRequest):
                 all_chunks.append(c.to_dict())
             processed_files += 1
 
-    # Case B: Ingest from local repository path on disk
+    # Case B: Ingest from local repository path on disk (disabled in production unless explicitly sandboxed)
     elif req.repo_disk_path:
+        if settings.is_production:
+            raise HTTPException(
+                status_code=403,
+                detail="Direct server disk ingestion is disabled in production; supply 'files' payload.",
+            )
         disk_path = os.path.abspath(req.repo_disk_path)
         if not os.path.exists(disk_path) or not os.path.isdir(disk_path):
             raise HTTPException(status_code=400, detail=f"Directory '{req.repo_disk_path}' does not exist on server")
@@ -55,6 +61,8 @@ def ingest_repository(req: IngestRequest):
         for root, _, filenames in os.walk(disk_path):
             for filename in filenames:
                 total_files += 1
+                if total_files > settings.MAX_REPO_FILES:
+                    break
                 abs_path = os.path.join(root, filename)
                 rel_path = os.path.relpath(abs_path, disk_path).replace("\\", "/")
 
@@ -107,6 +115,7 @@ def ingest_repository(req: IngestRequest):
         vectors=vectors,
         commit_sha=req.commit_sha or "HEAD"
     )
+    INGEST_CHUNKS_TOTAL.inc(len(all_chunks))
 
     total_duration = (time.time() - start_time) * 1000
 

@@ -51,8 +51,15 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Run Pytest Suite with Coverage
+      - name: Run Pytest Suite
         working-directory: ai-service
+        env:
+          ENVIRONMENT: test
+          VECTOR_STORE_BACKEND: local
+          EMBEDDING_PROVIDER: deterministic_mock
+          LLM_PROVIDER: deterministic_mock
+          ALLOW_MOCK_PROVIDERS: "true"
+          AI_SERVICE_API_KEY: ci-test-internal-api-key-minimum-32-chars
         run: pytest tests -v
 
   frontend-build:

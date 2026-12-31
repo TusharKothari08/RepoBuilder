@@ -1,19 +1,20 @@
 import mongoose from "mongoose";
 import { config } from "./env";
+import { logger } from "../utils/logger";
 
 export const connectDatabase = async (): Promise<boolean> => {
   try {
     mongoose.set("strictQuery", true);
     await mongoose.connect(config.mongoUri, {
-      serverSelectionTimeoutMS: 3000,
+      serverSelectionTimeoutMS: 5000,
     });
-    console.log(`[Database] MongoDB connected successfully to ${config.mongoUri}`);
+    logger.info("MongoDB connected successfully");
     return true;
   } catch (err: any) {
-    console.warn(
-      `[Database Warning] Could not connect to MongoDB at ${config.mongoUri}: ${err.message}.` +
-      `\nRunning in memory/fallback mode for development/testing.`
-    );
+    logger.error({ err: err.message }, "Failed to connect to MongoDB");
+    if (config.isProduction) {
+      throw new Error(`MongoDB connection is required in production: ${err.message}`);
+    }
     return false;
   }
 };
@@ -21,7 +22,7 @@ export const connectDatabase = async (): Promise<boolean> => {
 export const disconnectDatabase = async (): Promise<void> => {
   try {
     await mongoose.disconnect();
-  } catch (err) {
+  } catch {
     // ignore
   }
 };

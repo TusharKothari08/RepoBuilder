@@ -27,11 +27,14 @@ export class InvestigationController {
         return;
       }
 
-      const aiResponse = await AIServiceClient.investigateLog({
-        repo_id: repo._id.toString(),
-        log_content: logContent,
-        context_note: contextNote,
-      });
+      const aiResponse = await AIServiceClient.investigateLog(
+        {
+          repo_id: repo._id.toString(),
+          log_content: logContent,
+          context_note: contextNote,
+        },
+        req.requestId
+      );
 
       // Map parsed stack traces
       const parsedStackTraces = (aiResponse.parsed_stack_traces || []).map((st: any) => ({

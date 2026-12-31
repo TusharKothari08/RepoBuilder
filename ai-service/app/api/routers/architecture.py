@@ -25,11 +25,15 @@ def classify_module_type(file_path: str) -> str:
 def extract_imports_from_code(content: str) -> List[str]:
     """Extract imported module names from code content."""
     imports = []
-    # Python: import x / from x import y
+    # Python: import x.y / from x.y import z
     for match in re.finditer(r"(?:from\s+([\w\.]+)\s+import|import\s+([\w\.]+))", content):
         mod = match.group(1) or match.group(2)
         if mod:
-            imports.append(mod.split(".")[0])
+            parts = [p for p in mod.split(".") if p]
+            if parts:
+                imports.append(parts[-1])
+                if len(parts) > 1:
+                    imports.append(parts[0])
     # JS/TS: import ... from 'x' / require('x')
     for match in re.finditer(r"(?:from\s+['\"]([^'\"]+)['\"]|require\(['\"]([^'\"]+)['\"]\))", content):
         mod = match.group(1) or match.group(2)
@@ -139,18 +143,48 @@ def get_codebase_architecture(repo_id: str):
             complexity_rating=rating
         ))
 
+    # Real circular dependency detection via DFS
+    adjacency: Dict[str, Set[str]] = {nid: set() for nid in file_to_id.values()}
+    for edge in edges:
+        adjacency.setdefault(edge.source, set()).add(edge.target)
+
+    # Color states: 0 = unvisited, 1 = visiting, 2 = visited
+    state: Dict[str, int] = {nid: 0 for nid in adjacency}
+    cycle_nodes: Set[str] = set()
+
+    def dfs(node: str, stack: List[str]):
+        state[node] = 1
+        stack.append(node)
+        for nxt in adjacency.get(node, ()):
+            if state.get(nxt, 0) == 1:
+                cycle_start = stack.index(nxt)
+                cycle_nodes.update(stack[cycle_start:])
+            elif state.get(nxt, 0) == 0:
+                dfs(nxt, stack)
+        stack.pop()
+        state[node] = 2
+
+    for nid in adjacency:
+        if state[nid] == 0:
+            dfs(nid, [])
+
+    # Count distinct strongly-connected circular links
+    circular_count = sum(
+        1 for edge in edges if edge.source in cycle_nodes and edge.target in cycle_nodes
+    )
+
     # Metric calculations
     total_mods = len(nodes)
     total_edges = len(edges)
-    modularity = min(100.0, max(20.0, 100.0 - (total_edges * 4.5)))
+    modularity = min(100.0, max(20.0, 100.0 - (total_edges * 4.5) - (circular_count * 5.0)))
     coupling = round(min(1.0, total_edges / max(1, total_mods * 1.5)), 2)
-    cohesion = round(max(0.65, 1.0 - (coupling * 0.3)), 2)
+    cohesion = round(max(0.5, 1.0 - (coupling * 0.3)), 2)
 
     return ArchitectureResponse(
         repo_id=repo_id,
         total_modules=total_mods,
         total_dependencies=total_edges,
-        circular_dependencies=0,
+        circular_dependencies=circular_count,
         modularity_score=round(modularity, 1),
         coupling_index=coupling,
         cohesion_index=cohesion,

@@ -706,7 +706,7 @@ export const RepoAssistantPage: React.FC = () => {
                         </div>
                         <div className="p-2 bg-slate-50 rounded-lg flex items-center justify-between border border-slate-200/60">
                           <span className="text-slate-600">4. Grounded Synthesis:</span>
-                          <span className="text-purple-600 font-bold">Deterministic / LLM</span>
+                          <span className="text-purple-600 font-bold">Configured LLM</span>
                         </div>
                       </div>
                     </div>

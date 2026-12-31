@@ -158,6 +158,7 @@ class HealthResponse(BaseModel):
     active_embedding_provider: str
     active_llm_provider: str
     total_indexed_repos: int
+    vector_store: Optional[Dict[str, Any]] = None
 
 # --- ARCHITECTURE & DEPENDENCY SCHEMAS ---
 

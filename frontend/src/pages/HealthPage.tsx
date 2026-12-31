@@ -1,6 +1,12 @@
 import React, { useState, useEffect } from "react";
 import { healthApi } from "../api";
-import { ShieldCheck, Server, Database, Brain, Layers, RefreshCw, Cpu, Activity } from "lucide-react";
+import { Server, Database, Brain, RefreshCw, Activity, Layers } from "lucide-react";
+
+function badgeClasses(ok: boolean) {
+  return ok
+    ? "text-emerald-700 bg-emerald-50 border-emerald-200"
+    : "text-rose-700 bg-rose-50 border-rose-200";
+}
 
 export const HealthPage: React.FC = () => {
   const [healthData, setHealthData] = useState<any>(null);
@@ -12,7 +18,8 @@ export const HealthPage: React.FC = () => {
       const data = await healthApi.check();
       setHealthData(data);
     } catch (err: any) {
-      setHealthData({ status: "DEGRADED", error: err.message });
+      const payload = err.response?.data;
+      setHealthData(payload || { status: "UNAVAILABLE", error: err.message });
     } finally {
       setLoading(false);
     }
@@ -22,6 +29,12 @@ export const HealthPage: React.FC = () => {
     fetchHealth();
   }, []);
 
+  const dbConnected = healthData?.database === "CONNECTED";
+  const redisConnected = healthData?.redis?.status === "CONNECTED";
+  const aiHealthy = healthData?.aiService?.status === "HEALTHY";
+  const vectorConnected = healthData?.aiService?.vector_store?.status === "CONNECTED";
+  const backendReachable = Boolean(healthData && healthData.status !== "UNAVAILABLE");
+
   return (
     <div className="p-8 max-w-7xl mx-auto space-y-8 animate-fade-in font-sans">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-slate-200">
@@ -30,11 +43,11 @@ export const HealthPage: React.FC = () => {
             <Activity className="w-3.5 h-3.5" />
             <span>Infrastructure Telemetry</span>
           </div>
-          <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 flex items-center space-x-3">
-            <span>System Architecture Telemetry</span>
+          <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">
+            System Architecture Telemetry
           </h1>
           <p className="text-sm text-slate-600 mt-1 max-w-2xl leading-relaxed">
-            Real-time status of Node.js Express backend, MongoDB cluster, Python FastAPI RAG engine, and persistent vector indices.
+            Live connectivity and provider telemetry for Node.js Express backend, MongoDB, Redis / BullMQ queue, FastAPI AI service, and Qdrant vector store.
           </p>
         </div>
 
@@ -47,110 +60,125 @@ export const HealthPage: React.FC = () => {
         </button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        {/* Backend Status Card */}
-        <div className="interactive-card p-6 space-y-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+        {/* Backend Status */}
+        <div className="interactive-card p-5 space-y-4">
           <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-3">
-              <div className="w-10 h-10 rounded-xl bg-brand-50 border border-brand-200/80 flex items-center justify-center text-brand-600">
-                <Server className="w-5 h-5" />
+            <div className="flex items-center space-x-2.5">
+              <div className="w-9 h-9 rounded-xl bg-brand-50 border border-brand-200/80 flex items-center justify-center text-brand-600">
+                <Server className="w-4 h-4" />
               </div>
               <div>
-                <span className="text-xs font-bold text-slate-900 uppercase tracking-wider">Application Tier</span>
-                <div className="text-[11px] text-slate-500">REST API & Auth</div>
+                <span className="text-xs font-bold text-slate-900 uppercase tracking-wider">API Backend</span>
+                <div className="text-[11px] text-slate-500">v{healthData?.version || "—"}</div>
               </div>
             </div>
-            <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full shadow-xs">
-              ONLINE
+            <span className={`text-[10px] font-bold border px-2 py-0.5 rounded-full ${badgeClasses(backendReachable)}`}>
+              {backendReachable ? healthData?.status : "OFFLINE"}
             </span>
           </div>
-
-          <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 text-xs font-mono space-y-2 text-slate-700">
+          <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-[11px] font-mono space-y-1.5 text-slate-700">
             <div className="flex justify-between">
-              <span className="text-slate-500">Framework:</span>
-              <span className="text-slate-900 font-semibold">Node.js Express + TS</span>
+              <span className="text-slate-500">Auth:</span>
+              <span className="font-semibold">JWT + Refresh</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-500">Port:</span>
-              <span className="text-brand-600 font-bold">5000</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-slate-500">Auth Guard:</span>
-              <span className="text-emerald-700 font-semibold">Stateless JWT</span>
+              <span className="text-slate-500">S2S Auth:</span>
+              <span className="font-semibold">API Key / HMAC</span>
             </div>
           </div>
         </div>
 
-        {/* Database Status Card */}
-        <div className="interactive-card p-6 space-y-4">
+        {/* MongoDB Status */}
+        <div className="interactive-card p-5 space-y-4">
           <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-3">
-              <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200/80 flex items-center justify-center text-emerald-600">
-                <Database className="w-5 h-5" />
+            <div className="flex items-center space-x-2.5">
+              <div className="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-200/80 flex items-center justify-center text-emerald-600">
+                <Database className="w-4 h-4" />
               </div>
               <div>
-                <span className="text-xs font-bold text-slate-900 uppercase tracking-wider">Metadata Store</span>
-                <div className="text-[11px] text-slate-500">Document Persistence</div>
+                <span className="text-xs font-bold text-slate-900 uppercase tracking-wider">MongoDB</span>
+                <div className="text-[11px] text-slate-500">Metadata Store</div>
               </div>
             </div>
-            <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full shadow-xs">
-              {healthData?.database || "CONNECTED"}
+            <span className={`text-[10px] font-bold border px-2 py-0.5 rounded-full ${badgeClasses(dbConnected)}`}>
+              {healthData?.database || "UNKNOWN"}
             </span>
           </div>
-
-          <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 text-xs font-mono space-y-2 text-slate-700">
+          <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-[11px] font-mono space-y-1.5 text-slate-700">
             <div className="flex justify-between">
-              <span className="text-slate-500">Engine:</span>
-              <span className="text-slate-900 font-semibold">MongoDB / Mongoose</span>
+              <span className="text-slate-500">Isolation:</span>
+              <span className="font-semibold">repoAccessGuard</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-500">Tenant Isolation:</span>
-              <span className="text-emerald-700 font-semibold">repoAccessGuard</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-slate-500">Collections:</span>
-              <span className="text-slate-700 font-semibold">Users, Repos, Chats</span>
+              <span className="text-slate-500">Sessions:</span>
+              <span className="font-semibold">Revocable TTL</span>
             </div>
           </div>
         </div>
 
-        {/* AI & RAG Engine Status Card */}
-        <div className="interactive-card p-6 space-y-4">
+        {/* Redis / BullMQ Status */}
+        <div className="interactive-card p-5 space-y-4">
           <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-3">
-              <div className="w-10 h-10 rounded-xl bg-purple-50 border border-purple-200/80 flex items-center justify-center text-purple-600">
-                <Brain className="w-5 h-5" />
+            <div className="flex items-center space-x-2.5">
+              <div className="w-9 h-9 rounded-xl bg-amber-50 border border-amber-200/80 flex items-center justify-center text-amber-600">
+                <Layers className="w-4 h-4" />
               </div>
               <div>
-                <span className="text-xs font-bold text-slate-900 uppercase tracking-wider">AI & RAG Core</span>
-                <div className="text-[11px] text-slate-500">Hybrid Search Engine</div>
+                <span className="text-xs font-bold text-slate-900 uppercase tracking-wider">Redis & Queue</span>
+                <div className="text-[11px] text-slate-500">BullMQ + Rate Limit</div>
               </div>
             </div>
-            <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full shadow-xs">
-              {healthData?.aiService?.status || "HEALTHY"}
+            <span className={`text-[10px] font-bold border px-2 py-0.5 rounded-full ${badgeClasses(redisConnected)}`}>
+              {healthData?.redis?.status || "UNKNOWN"}
             </span>
           </div>
+          <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-[11px] font-mono space-y-1.5 text-slate-700">
+            <div className="flex justify-between">
+              <span className="text-slate-500">Ingestion:</span>
+              <span className="font-semibold">BullMQ Durable</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-500">Retries:</span>
+              <span className="font-semibold">3x Exp Backoff</span>
+            </div>
+          </div>
+        </div>
 
-          <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 text-xs font-mono space-y-2 text-slate-700">
+        {/* AI & Vector Store Status */}
+        <div className="interactive-card p-5 space-y-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center space-x-2.5">
+              <div className="w-9 h-9 rounded-xl bg-purple-50 border border-purple-200/80 flex items-center justify-center text-purple-600">
+                <Brain className="w-4 h-4" />
+              </div>
+              <div>
+                <span className="text-xs font-bold text-slate-900 uppercase tracking-wider">AI & Vectors</span>
+                <div className="text-[11px] text-slate-500">FastAPI + Vector DB</div>
+              </div>
+            </div>
+            <span className={`text-[10px] font-bold border px-2 py-0.5 rounded-full ${badgeClasses(aiHealthy && vectorConnected)}`}>
+              {healthData?.aiService?.status || "UNAVAILABLE"}
+            </span>
+          </div>
+          <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-[11px] font-mono space-y-1.5 text-slate-700">
             <div className="flex justify-between">
               <span className="text-slate-500">Embeddings:</span>
-              <span className="text-brand-600 font-semibold">
-                {healthData?.aiService?.active_embedding_provider === "deterministic_mock"
-                  ? "Offline Neural Vectors (bge-384)"
-                  : healthData?.aiService?.active_embedding_provider || "Neural Vectors (384-d)"}
+              <span className="font-semibold truncate max-w-[120px]">
+                {healthData?.aiService?.active_embedding_provider || "—"}
               </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-500">LLM Engine:</span>
-              <span className="text-purple-700 font-semibold">
-                {healthData?.aiService?.active_llm_provider === "deterministic_mock"
-                  ? "Grounded Offline Engine (Zero Cost Mode)"
-                  : healthData?.aiService?.active_llm_provider || "Configured LLM"}
+              <span className="text-slate-500">LLM:</span>
+              <span className="font-semibold truncate max-w-[120px]">
+                {healthData?.aiService?.active_llm_provider || "—"}
               </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-500">Vector Store:</span>
-              <span className="text-emerald-700 font-semibold">Persistent L2 Indexed Store</span>
+              <span className="text-slate-500">Vector DB:</span>
+              <span className="font-semibold truncate max-w-[120px]">
+                {healthData?.aiService?.vector_store?.backend || "—"} ({healthData?.aiService?.vector_store?.status || "—"})
+              </span>
             </div>
           </div>
         </div>

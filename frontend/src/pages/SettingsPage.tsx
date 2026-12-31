@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useAuth } from "../context/AuthContext";
-import { authApi, repoApi } from "../api";
+import { authApi, healthApi, repoApi } from "../api";
 import {
   User as UserIcon,
   Github,
@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 
 export const SettingsPage: React.FC = () => {
-  const { user, updateUser } = useAuth();
+  const { user, updateUser, logoutAll } = useAuth();
 
   // Profile Form State
   const [fullName, setFullName] = useState(user?.fullName || "");
@@ -38,11 +38,18 @@ export const SettingsPage: React.FC = () => {
   const [importingRepoUrl, setImportingRepoUrl] = useState<string | null>(null);
   const [importedMessage, setImportedMessage] = useState<string | null>(null);
 
-  // AI & Key Settings State
-  const [llmProvider, setLlmProvider] = useState<string>("deterministic_mock");
-  const [apiKey, setApiKey] = useState<string>("");
-  const [savingAiSettings, setSavingAiSettings] = useState(false);
-  const [aiSuccess, setAiSuccess] = useState(false);
+  // Live Server-Side AI Provider Telemetry (no API keys stored in browser localStorage)
+  const [aiTelemetry, setAiTelemetry] = useState<any>(null);
+  const [loadingAi, setLoadingAi] = useState<boolean>(true);
+  const [revokingSessions, setRevokingSessions] = useState<boolean>(false);
+
+  useEffect(() => {
+    healthApi
+      .check()
+      .then((res) => setAiTelemetry(res?.aiService || null))
+      .catch(() => setAiTelemetry(null))
+      .finally(() => setLoadingAi(false));
+  }, []);
 
   useEffect(() => {
     if (user) {
@@ -106,16 +113,14 @@ export const SettingsPage: React.FC = () => {
     }
   };
 
-  const handleSaveAiSettings = (e: React.FormEvent) => {
-    e.preventDefault();
-    setSavingAiSettings(true);
-    localStorage.setItem("repopilot_llm_provider", llmProvider);
-    if (apiKey) localStorage.setItem("repopilot_api_key", apiKey);
-    setTimeout(() => {
-      setSavingAiSettings(false);
-      setAiSuccess(true);
-      setTimeout(() => setAiSuccess(false), 3000);
-    }, 600);
+  const handleRevokeAllSessions = async () => {
+    if (!window.confirm("Sign out from all active devices and revoke all refresh tokens?")) return;
+    setRevokingSessions(true);
+    try {
+      await logoutAll();
+    } finally {
+      setRevokingSessions(false);
+    }
   };
 
   return (
@@ -381,67 +386,55 @@ export const SettingsPage: React.FC = () => {
             )}
           </div>
 
-          {/* Section 3: Cloud AI & API Key Settings */}
+          {/* Section 3: Server-Side AI Provider & Session Security */}
           <div className="interactive-card p-6 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center space-x-2.5">
                 <Brain className="w-4 h-4 text-purple-600" />
-                <h3 className="text-sm font-bold text-slate-900">AI Model & Cloud API Configuration</h3>
+                <h3 className="text-sm font-bold text-slate-900">Active Server-Side AI Configuration</h3>
               </div>
-              {aiSuccess && (
-                <span className="text-xs font-semibold text-emerald-600 flex items-center space-x-1 animate-fade-in">
-                  <CheckCircle2 className="w-4 h-4" />
-                  <span>AI Config Saved</span>
-                </span>
-              )}
+              <span className="text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-slate-700">
+                Managed via server secrets
+              </span>
             </div>
 
-            <form onSubmit={handleSaveAiSettings} className="space-y-4 text-xs">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">
-                    Active Reasoning Provider
-                  </label>
-                  <select
-                    value={llmProvider}
-                    onChange={(e) => setLlmProvider(e.target.value)}
-                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 font-semibold focus:bg-white focus:outline-none focus:border-brand-500 shadow-xs"
-                  >
-                    <option value="deterministic_mock">Offline Neural Engine (Zero Cost Mode)</option>
-                    <option value="openai">OpenAI (GPT-4o / GPT-4o-mini)</option>
-                    <option value="gemini">Google Gemini (Gemini 1.5 Pro)</option>
-                    <option value="anthropic">Anthropic (Claude 3.5 Sonnet)</option>
-                    <option value="ollama">Local Llama 3 via Ollama</option>
-                  </select>
+            {loadingAi ? (
+              <p className="text-xs text-slate-500">Checking AI service configuration...</p>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs font-mono">
+                <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl">
+                  <div className="text-[10px] text-slate-500 uppercase font-sans font-bold">Embedding Provider</div>
+                  <div className="text-slate-900 font-semibold mt-1">{aiTelemetry?.active_embedding_provider || "UNAVAILABLE"}</div>
                 </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">
-                    Cloud API Key (Optional)
-                  </label>
-                  <div className="relative">
-                    <Key className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
-                    <input
-                      type="password"
-                      value={apiKey}
-                      onChange={(e) => setApiKey(e.target.value)}
-                      placeholder="sk-... or AIzaSy..."
-                      className="w-full pl-10 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 font-mono focus:bg-white focus:outline-none focus:border-brand-500 shadow-xs"
-                    />
-                  </div>
+                <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl">
+                  <div className="text-[10px] text-slate-500 uppercase font-sans font-bold">LLM Provider</div>
+                  <div className="text-slate-900 font-semibold mt-1">{aiTelemetry?.active_llm_provider || "UNAVAILABLE"}</div>
+                </div>
+                <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl">
+                  <div className="text-[10px] text-slate-500 uppercase font-sans font-bold">Vector Store</div>
+                  <div className="text-slate-900 font-semibold mt-1">{aiTelemetry?.vector_store?.backend || "UNAVAILABLE"}</div>
                 </div>
               </div>
+            )}
 
-              <div className="flex justify-end pt-1">
-                <button
-                  type="submit"
-                  disabled={savingAiSettings}
-                  className="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition-all shadow-xs"
-                >
-                  {savingAiSettings ? "Updating..." : "Update AI Configuration"}
-                </button>
+            <p className="text-[11px] text-slate-500 leading-relaxed">
+              API keys for OpenAI, Gemini, Anthropic, Ollama, and Qdrant are managed exclusively inside the isolated AI service environment and are never stored in browser storage.
+            </p>
+
+            <div className="flex items-center justify-between pt-3 border-t border-slate-100">
+              <div className="flex items-center space-x-2 text-xs text-slate-600">
+                <Lock className="w-4 h-4 text-slate-400" />
+                <span>Revoke all active JWT refresh tokens across all devices.</span>
               </div>
-            </form>
+              <button
+                type="button"
+                disabled={revokingSessions}
+                onClick={handleRevokeAllSessions}
+                className="px-4 py-2 bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white rounded-xl text-xs font-bold transition-all shadow-xs"
+              >
+                {revokingSessions ? "Revoking..." : "Sign Out All Devices"}
+              </button>
+            </div>
           </div>
         </div>
       </div>

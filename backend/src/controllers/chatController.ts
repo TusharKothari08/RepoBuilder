@@ -113,8 +113,31 @@ export class ChatController {
       }
 
       let convId = conversationId;
-      if (!convId || !mongoose.Types.ObjectId.isValid(convId)) {
-        // Create auto conversation
+      if (convId) {
+        if (!mongoose.Types.ObjectId.isValid(convId)) {
+          res.status(400).json({
+            success: false,
+            error: { message: "Invalid conversation ID format.", code: "INVALID_CONVERSATION_ID" },
+          });
+          return;
+        }
+        const existingConv = await Conversation.findOne({
+          _id: convId,
+          userId: req.user?.id,
+          repoId: repo._id,
+        });
+        if (!existingConv) {
+          res.status(404).json({
+            success: false,
+            error: {
+              message: "Conversation not found for this user and repository.",
+              code: "CONVERSATION_NOT_FOUND",
+            },
+          });
+          return;
+        }
+      } else {
+        // Create auto conversation scoped to authenticated user & repo
         const autoConv = await Conversation.create({
           repoId: repo._id,
           userId: req.user?.id,
@@ -143,12 +166,15 @@ export class ChatController {
         .map((m) => ({ role: m.sender, content: m.content }));
 
       // Call AI Service
-      const aiResponse = await AIServiceClient.askRAG({
-        repo_id: repo._id.toString(),
-        query: question,
-        top_k: 6,
-        conversation_history: conversationHistory,
-      });
+      const aiResponse = await AIServiceClient.askRAG(
+        {
+          repo_id: repo._id.toString(),
+          query: question,
+          top_k: 6,
+          conversation_history: conversationHistory,
+        },
+        req.requestId
+      );
 
       // Map citations
       const citations = (aiResponse.citations || []).map((c: any) => ({

@@ -1,5 +1,6 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { NavLink } from "react-router-dom";
+import { healthApi, evaluationApi } from "../../api";
 import {
   LayoutDashboard,
   MessageSquareCode,
@@ -17,6 +18,28 @@ import {
 } from "lucide-react";
 
 export const Sidebar: React.FC = () => {
+  const [clusterStatus, setClusterStatus] = useState<"HEALTHY" | "DEGRADED" | "CHECKING">("CHECKING");
+  const [latestMrr, setLatestMrr] = useState<string>("Eval");
+  const [vectorBackend, setVectorBackend] = useState<string>("—");
+
+  useEffect(() => {
+    healthApi
+      .check()
+      .then((res) => {
+        setClusterStatus(res?.status === "HEALTHY" ? "HEALTHY" : "DEGRADED");
+        setVectorBackend(res?.aiService?.vector_store?.backend || "—");
+      })
+      .catch(() => setClusterStatus("DEGRADED"));
+    evaluationApi
+      .getLatest()
+      .then((res) => {
+        if (res && typeof res.meanReciprocalRank === "number") {
+          setLatestMrr(`MRR: ${res.meanReciprocalRank.toFixed(2)}`);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
   const primaryModules = [
     {
       to: "/",
@@ -64,7 +87,7 @@ export const Sidebar: React.FC = () => {
       to: "/evaluation",
       label: "RAG Evaluation",
       icon: BarChart3,
-      badge: "MRR: 0.70",
+      badge: latestMrr,
     },
     {
       to: "/health",
@@ -124,9 +147,6 @@ export const Sidebar: React.FC = () => {
         <div>
           <div className="px-3 mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center justify-between">
             <span>Code Intelligence</span>
-            <span className="text-[9px] font-bold text-amber-700 bg-amber-50 px-1.5 py-0.2 rounded border border-amber-200">
-              NEW
-            </span>
           </div>
           <nav className="space-y-1">
             {advancedModules.map((item) => {
@@ -227,17 +247,33 @@ export const Sidebar: React.FC = () => {
       <div className="p-3.5 m-3 rounded-2xl bg-gradient-to-br from-slate-50 to-indigo-50/40 border border-slate-200/80 space-y-2 shadow-xs">
         <div className="flex items-center justify-between text-[11px]">
           <span className="text-slate-700 font-semibold flex items-center space-x-2">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span
+              className={`w-2 h-2 rounded-full ${
+                clusterStatus === "HEALTHY"
+                  ? "bg-emerald-500 animate-pulse"
+                  : clusterStatus === "DEGRADED"
+                  ? "bg-amber-500"
+                  : "bg-slate-400"
+              }`}
+            ></span>
             <span>Cluster Status</span>
           </span>
-          <span className="text-[10px] font-mono font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-            ONLINE
+          <span
+            className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full border ${
+              clusterStatus === "HEALTHY"
+                ? "text-emerald-700 bg-emerald-50 border-emerald-200"
+                : clusterStatus === "DEGRADED"
+                ? "text-amber-700 bg-amber-50 border-amber-200"
+                : "text-slate-600 bg-slate-100 border-slate-200"
+            }`}
+          >
+            {clusterStatus}
           </span>
         </div>
         <div className="text-[10px] text-slate-500 font-mono space-y-1 pt-1 border-t border-slate-200/60">
           <div className="flex justify-between">
-            <span>Vector Engine:</span>
-            <span className="text-slate-700 font-semibold">L2 Normalized</span>
+            <span>Vector Store:</span>
+            <span className="text-slate-700 font-semibold">{vectorBackend}</span>
           </div>
           <div className="flex justify-between">
             <span>Lexical Rank:</span>

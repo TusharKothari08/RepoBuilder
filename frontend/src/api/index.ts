@@ -126,6 +126,18 @@ export const authApi = {
     const res = await apiClient.get("/auth/me");
     return res.data;
   },
+  refresh: async (refreshToken: string) => {
+    const res = await apiClient.post("/auth/refresh", { refreshToken });
+    return res.data;
+  },
+  logout: async (refreshToken?: string | null) => {
+    const res = await apiClient.post("/auth/logout", { refreshToken });
+    return res.data;
+  },
+  logoutAll: async () => {
+    const res = await apiClient.post("/auth/logout-all");
+    return res.data;
+  },
   updateProfile: async (data: { fullName?: string; title?: string; githubUsername?: string; bio?: string }) => {
     const res = await apiClient.put("/auth/profile", data);
     return res.data.data as User;
@@ -171,6 +183,14 @@ export const repoApi = {
   delete: async (repoId: string) => {
     const res = await apiClient.delete(`/repositories/${repoId}`);
     return res.data;
+  },
+  retry: async (repoId: string) => {
+    const res = await apiClient.post(`/repositories/${repoId}/retry`);
+    return res.data;
+  },
+  getStatus: async (repoId: string) => {
+    const res = await apiClient.get(`/repositories/${repoId}/status`);
+    return res.data.data;
   },
 };
 
@@ -322,5 +342,29 @@ export const impactApi = {
   analyze: async (repoId: string, payload: { targetFile?: string; gitDiff?: string }) => {
     const res = await apiClient.post(`/repositories/${repoId}/impact`, payload);
     return res.data.data as ImpactData;
+  },
+};
+
+// Evaluation Benchmark API (proxied securely through authenticated backend)
+export interface EvaluationSummary {
+  _id: string;
+  repoId: string;
+  benchmarkName: string;
+  totalQuestions: number;
+  hits: number;
+  recallAtK: number;
+  meanReciprocalRank: number;
+  durationMs: number;
+  createdAt: string;
+}
+
+export const evaluationApi = {
+  run: async (repoId: string) => {
+    const res = await apiClient.post(`/repositories/${repoId}/evaluate`);
+    return res.data.data;
+  },
+  getLatest: async () => {
+    const res = await apiClient.get("/repositories/evaluations/latest");
+    return res.data.data as EvaluationSummary | null;
   },
 };
